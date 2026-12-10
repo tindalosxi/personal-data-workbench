@@ -69,11 +69,20 @@ jobs:
       - name: 安装文档依赖和官方 Electron
         run: |
           python -m pip install -r requirements.txt
-          npm install --no-save --no-package-lock playwright@1.64.1 electron@45.7.0
+          npm install --no-save --no-package-lock playwright@1.64.1
+          $archive = Join-Path $env:RUNNER_TEMP 'electron-v45.7.0-win32-x64.zip'
+          $url = 'https://github.com/electron/electron/releases/download/v45.7.0/electron-v45.7.0-win32-x64.zip'
+          curl.exe --fail --location --silent --show-error --retry 3 $url --output $archive
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $expected = '911cf1d9f6f0af55971f53a3e316b5c22706eaba6c54095f976446932c3cfd82'
+          if ((Get-FileHash $archive -Algorithm SHA256).Hash -ne $expected) {
+            throw 'Electron SHA256 mismatch'
+          }
+          Expand-Archive -LiteralPath $archive -DestinationPath (Join-Path $env:RUNNER_TEMP 'workbench-electron')
 
       - name: 构建并启动桌面分发目录
         run: |
-          $env:ELECTRON_HOME = (Resolve-Path node_modules/electron/dist).Path
+          $env:ELECTRON_HOME = Join-Path $env:RUNNER_TEMP 'workbench-electron'
           $env:DOC_FACTORY_PYTHON = (Get-Command python).Source
           python desktop/package.py --dist
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
