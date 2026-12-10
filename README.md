@@ -1,14 +1,12 @@
-# 个人数据中枢与文档工厂
+# 个人数据中枢 · Personal Data Workbench
 
-[![CI](https://github.com/tindalosxi/personal-doc-factory/actions/workflows/ci.yml/badge.svg)](https://github.com/tindalosxi/personal-doc-factory/actions/workflows/ci.yml)
+[![CI](https://github.com/tindalosxi/personal-data-workbench/actions/workflows/ci.yml/badge.svg)](https://github.com/tindalosxi/personal-data-workbench/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Python 3.9+](https://img.shields.io/badge/Python-3.9%2B-3776AB.svg)](https://www.python.org/)
 
-**告诉我需求就行**：说要什么文档、什么格式，剩下的我来做。
+在本机整理和检索个人资料，把常用的 Word、Excel 和 PowerPoint 文档做成模板。下次填入新内容，就能按原模板的版式生成文档。知识库、模板和生成结果保存在本机 `data/`。
 
-> A local-first document factory: turn documents into reusable templates and keep a searchable personal knowledge base. Optional model API and Electron desktop shell.
-
-**TL;DR**：给它一份你写过的文档，它编译成模板；下次要同类文档，填几个字段就还原出格式一模一样的新文件。所有数据都在本机 `data/`。
+> A local workspace for organizing knowledge, reusing templates, and generating Office documents.
 
 | 你可能关心 | 答案 |
 |---|---|
@@ -25,8 +23,8 @@
 
 ```powershell
 # 1. 克隆（或直接下载 ZIP 解压）
-git clone https://github.com/tindalosxi/personal-doc-factory.git
-cd personal-doc-factory
+git clone https://github.com/tindalosxi/personal-data-workbench.git
+cd personal-data-workbench
 
 # 2. 安装依赖并起界面
 python -m pip install -r requirements.txt
