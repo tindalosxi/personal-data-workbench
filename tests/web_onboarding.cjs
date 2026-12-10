@@ -73,6 +73,29 @@ async function main() {
     await preview.getByText(name, { exact: false }).first().waitFor();
     await page.locator("#preview-close").click();
 
+    if (process.env.DOC_FACTORY_TEST_LAYOUT === "1") {
+      const [response] = await Promise.all([
+        page.waitForResponse(response => response.url().endsWith("/api/templates/layout")),
+        result.getByRole("button", { name: "对照原件版式" }).click(),
+      ]);
+      const comparison = await response.json();
+      assert.ok(comparison.report, comparison.error || comparison.review_error);
+      assert.equal(comparison.report.original_pages, comparison.report.generated_pages);
+      for (const title of ["模板原件", "生成件"]) {
+        const image = preview.getByRole("img", { name: title + "，第 1 页" });
+        await image.waitFor();
+        await image.evaluate(element => element.decode());
+        assert.ok(await image.evaluate(element => element.naturalWidth > 0));
+      }
+      for (const url of [comparison.source_url, comparison.target_url]) {
+        const pdf = await page.request.get(address + url);
+        assert.ok(pdf.ok());
+        assert.equal((await pdf.body()).subarray(0, 5).toString(), "%PDF-");
+      }
+      await page.screenshot({ path: path.join(workspace, "layout-comparison.png") });
+      await page.locator("#preview-close").click();
+    }
+
     await picker.getByRole("button", { name: "请假条", exact: true }).click();
     await form.getByRole("button", { name: "带入上次填写" }).waitFor();
     assert.equal(await form.locator("input[name='姓名']").inputValue(), "");

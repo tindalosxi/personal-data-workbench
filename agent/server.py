@@ -37,6 +37,8 @@ VERSION = "1.0.0"   # 语义版本：界面底部与 /api/version 都会显示
 SESSIONS = ROOT / "data" / "agent" / "sessions"
 SESSIONS.mkdir(parents=True, exist_ok=True)
 _TEMPLATE_GENERATION_LOCK = threading.Lock()
+_LAYOUT_REVIEW_LOCK = threading.Lock()
+_LAYOUT_IMAGE_LOCK = threading.Lock()
 
 
 def _template_result(output: str) -> dict:
@@ -725,6 +727,24 @@ class Handler(BaseHTTPRequestHandler):
             except Exception as exc:
                 return self._json({"ok": False, "error": f"{type(exc).__name__}: {exc}"}, 200)
 
+        if p == "/api/layout/page":
+            query = parse_qs(url.query)
+            name = query.get("pdf", [""])[0]
+            number = query.get("number", [""])[0]
+            if not re.fullmatch(r"[a-f0-9]{16}\.pdf", name) or not re.fullmatch(r"[1-9]\d{0,5}", number):
+                return self._text("页面不存在", 404)
+            try:
+                body = _layout_page_image(PREVIEW_DIR / name, int(number))
+            except (ImportError, OSError, ValueError, RuntimeError, IndexError):
+                return self._text("页面预览不可用", 404)
+            self.send_response(200)
+            self.send_header("Content-Type", "image/png")
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(body)
+            return
+
         if p == "/api/skills":
             return self._json({"skills": core.list_skills() if core else []})
 
@@ -831,6 +851,10 @@ class Handler(BaseHTTPRequestHandler):
             with _TEMPLATE_GENERATION_LOCK:
                 result = core.tool_generate({"template": body.get("template"), "values": values})
             return self._json(_template_result(result))
+
+        if p == "/api/templates/layout":
+            body = self._body()
+            return self._json(_review_template_layout(body))
 
         if p == "/api/upload":
             return self._upload()
@@ -1341,6 +1365,67 @@ def _outputs() -> list[dict]:
 PREVIEW_DIR = ROOT / "data" / "agent" / "preview"
 
 
+def _review_template_layout(body: dict) -> dict:
+    from factory import find_template, load_meta
+    from layout_check import compare_pdfs
+
+    target = _safe_path(str(body.get("path") or ""))
+    outputs = (ROOT / "data" / "outputs").resolve()
+    if target is None or outputs not in target.parents:
+        return {"error": "找不到生成的 Office 文档。"}
+    try:
+        directory = find_template(str(body.get("template") or "")).resolve()
+        if (ROOT / "data" / "templates").resolve() not in directory.parents:
+            return {"error": "找不到该模板原件。"}
+        source = (directory / load_meta(directory)["source"]).resolve()
+        if directory not in source.parents or not source.is_file() or source.suffix.lower() != target.suffix.lower():
+            return {"error": "模板原件与生成文件的格式不匹配。"}
+    except (KeyError, OSError, ValueError, SystemExit):
+        return {"error": "找不到该模板原件。"}
+
+    expected = body.get("expected", [])
+    if (not isinstance(expected, list) or len(expected) > 100
+            or any(not isinstance(value, str) or not value.strip() or len(value) > 4000 for value in expected)):
+        return {"error": "待核对的字段过多，或包含空字段。"}
+    if not _LAYOUT_REVIEW_LOCK.acquire(blocking=False):
+        return {"error": "正在复核另一份文档，请稍后再试。"}
+    try:
+        before = convert_to_pdf(source)
+        after = convert_to_pdf(target)
+        links = {"source_url": "/api/file?path=" + quote(before.relative_to(ROOT).as_posix()),
+                 "target_url": "/api/file?path=" + quote(after.relative_to(ROOT).as_posix()),
+                 "source_pdf": before.name, "target_pdf": after.name}
+        try:
+            return {**links, "report": compare_pdfs(before, after, expected)}
+        except Exception as exc:
+            return {**links, "review_error": str(exc)}
+    except Exception as exc:
+        return {"error": "无法渲染真实版式。 " + str(exc)}
+    finally:
+        _LAYOUT_REVIEW_LOCK.release()
+
+
+def _layout_page_image(pdf: Path, number: int) -> bytes:
+    import io
+    import pypdfium2
+
+    if not pdf.is_file() or pdf.resolve().parent != PREVIEW_DIR.resolve():
+        raise ValueError("找不到预览")
+    with _LAYOUT_IMAGE_LOCK, pypdfium2.PdfDocument(pdf) as document:
+        page = document[number - 1]
+        try:
+            scale = min(1.5, 1400 / max(page.get_size()))
+            bitmap = page.render(scale=scale)
+            try:
+                output = io.BytesIO()
+                bitmap.to_pil().save(output, format="PNG")
+                return output.getvalue()
+            finally:
+                bitmap.close()
+        finally:
+            page.close()
+
+
 def convert_to_pdf(target: Path) -> Path:
     """将 Office 文档渲染成 PDF，按路径和修改时间缓存。"""
     import hashlib
@@ -1351,11 +1436,13 @@ def convert_to_pdf(target: Path) -> Path:
     cached = PREVIEW_DIR / f"{key}.pdf"
     if cached.is_file() and cached.stat().st_size > 0:
         return cached
-    with tempfile.TemporaryDirectory(prefix=f"preview-{key}-", dir=PREVIEW_DIR) as folder:
-        workspace = Path(folder)
-        pdf = render_pdf(target, workspace / "output", workspace / "profile")
-        if not cached.is_file() or not cached.stat().st_size:
-            pdf.replace(cached)
+    # LibreOffice 配置深层目录在 Windows 需要短路径。
+    with tempfile.TemporaryDirectory(prefix="lo-", ignore_cleanup_errors=True) as profile:
+        with tempfile.TemporaryDirectory(prefix=f"preview-{key}-", dir=PREVIEW_DIR) as folder:
+            workspace = Path(folder)
+            pdf = render_pdf(target, workspace, Path(profile))
+            if not cached.is_file() or not cached.stat().st_size:
+                pdf.replace(cached)
     return cached
 
 

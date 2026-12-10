@@ -19,7 +19,8 @@ from layout_check import check_layout
 from office_pdf import soffice_path
 
 
-@unittest.skipUnless(soffice_path() and importlib.util.find_spec("pypdf"),
+@unittest.skipUnless(soffice_path() and importlib.util.find_spec("pypdf")
+                     and importlib.util.find_spec("pdfplumber"),
                      "需要 LibreOffice 和 requirements-layout.txt")
 class LayoutTest(unittest.TestCase):
     def test_word_pagination_and_cli_exit_code(self):
@@ -79,6 +80,26 @@ class LayoutTest(unittest.TestCase):
             problems = check_layout(source, target, ["Release readiness"])
             self.assertEqual(len(problems), 1)
             self.assertIn("尺寸或方向变化", problems[0])
+
+    def test_powerpoint_moved_text_and_new_overlap(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source, target = root / "source.pptx", root / "target.pptx"
+            deck = Presentation()
+            slide = deck.slides.add_slide(deck.slide_layouts[6])
+            first = slide.shapes.add_textbox(Inches(1), Inches(1), Inches(4), Inches(1))
+            second = slide.shapes.add_textbox(Inches(1), Inches(2), Inches(4), Inches(1))
+            independent = slide.shapes.add_textbox(Inches(1), Inches(4), Inches(4), Inches(1))
+            first.text = "Alpha beta"
+            second.text = "Delta omega"
+            independent.text = "Stable text"
+            deck.save(source)
+            second.top = first.top
+            independent.left = Inches(2)
+            deck.save(target)
+            findings = check_layout(source, target, [])
+            self.assertTrue(any("新增文字框重叠" in item for item in findings), findings)
+            self.assertTrue(any("文字发生位移" in item for item in findings), findings)
 
 
 if __name__ == "__main__":

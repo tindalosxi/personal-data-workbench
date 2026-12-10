@@ -773,6 +773,11 @@ function renderTemplateForm(panel, template) {
       const preview = templateButton("查看文字预览");
       preview.onclick = () => previewFile(file);
       result.append(preview);
+      const layout = templateButton("对照原件版式");
+      const expected = template.fields.filter(field => field.type === "string")
+        .map(field => values[field.name]).filter(Boolean);
+      layout.onclick = () => reviewTemplateLayout(file, template.name, expected, layout);
+      result.append(layout);
       if (verification !== "failed") {
         const download = templateElement("a", "下载文件");
         download.href = "/api/file?path=" + encodeURIComponent(file.path);
@@ -1548,18 +1553,109 @@ if (window.desktop && window.desktop.ui && window.desktop.ui.get) {
     .catch(() => {});
 }
 
+let previewVersion = 0;
+
 function openPreview(title, meta, bodyHtml, filePath) {
   $("#preview-title").textContent = title;
   $("#preview-meta").textContent = meta || "";
   $("#preview-body").innerHTML = bodyHtml;
+  $("#preview-modal").classList.remove("layout-comparison");
+  $("#preview-note").textContent = "";
   $("#preview-download").href = "/api/file?path=" + encodeURIComponent(filePath || "");
   $("#preview-modal").hidden = false;
+  return ++previewVersion;
+}
+
+async function reviewTemplateLayout(file, template, expected, trigger) {
+  trigger.disabled = true;
+  openPreview(file.name, "正在渲染原件和生成件", "", file.path);
+  const body = $("#preview-body");
+  const request = templateElement("p", "正在准备 PDF 预览…");
+  request.setAttribute("role", "status");
+  body.append(request);
+  try {
+    const data = await api("/api/templates/layout", {
+      method: "POST", body: JSON.stringify({path: file.path, template, expected}),
+    });
+    if (!request.isConnected || $("#preview-modal").hidden) return;
+    if (data.error) {
+      request.textContent = data.error;
+      $("#preview-meta").textContent = "版式复核未完成";
+      return;
+    }
+    const {report} = data;
+    const grid = templateElement("div", "", "layout-pair");
+    for (const [label, url, pdf, count] of [
+      ["模板原件", data.source_url, data.source_pdf, report?.original_pages],
+      ["生成件", data.target_url, data.target_pdf, report?.generated_pages],
+    ]) {
+      const pane = templateElement("section");
+      const heading = templateElement("h3", label);
+      const link = templateElement("a", "单独打开 PDF");
+      link.href = imgSrc(url);
+      link.target = "_blank";
+      link.rel = "noopener";
+      pane.append(heading, link);
+      if (count) {
+        let page = 1;
+        const pages = templateElement("div", "", "layout-pagination");
+        const previous = templateButton("上一页");
+        const next = templateButton("下一页");
+        const position = templateElement("span");
+        const image = templateElement("img", "", "layout-page-image");
+        const showPage = () => {
+          image.src = "/api/layout/page?pdf=" + encodeURIComponent(pdf) + "&number=" + page;
+          image.alt = label + "，第 " + page + " 页";
+          position.textContent = page + " / " + count;
+          previous.disabled = page <= 1;
+          next.disabled = page >= count;
+        };
+        previous.onclick = () => { page--; showPage(); };
+        next.onclick = () => { page++; showPage(); };
+        pages.append(previous, position, next);
+        pane.append(pages, image);
+        showPage();
+      } else {
+        const frame = templateElement("iframe", "", "pdf-frame");
+        frame.src = link.href;
+        frame.title = label;
+        pane.append(frame);
+      }
+      grid.append(pane);
+    }
+    const meta = $("#preview-meta");
+    meta.textContent = report
+      ? "LibreOffice · 原件 " + report.original_pages + " 页 / 生成件 " + report.generated_pages + " 页"
+      : "LibreOffice · PDF 对照";
+    $("#preview-modal").classList.add("layout-comparison");
+    const summary = templateElement("div", "", "layout-summary");
+    summary.setAttribute("role", "status");
+    if (data.review_error) {
+      summary.textContent = data.review_error;
+    } else if (report.findings.length) {
+      const list = templateElement("ul");
+      for (const finding of report.findings) list.append(templateElement("li", finding));
+      summary.append(templateElement("strong", "需要复核"), list);
+    } else {
+      summary.textContent = "自动检查未发现异常。可对照 PDF 确认最终版式。";
+    }
+    body.replaceChildren(summary, grid);
+  } catch {
+    if (request.isConnected) {
+      $("#preview-meta").textContent = "版式复核未完成";
+      request.textContent = "没有收到渲染结果，请重试。";
+    }
+  } finally {
+    trigger.disabled = false;
+  }
 }
 
 async function previewFile(file) {
-  openPreview(file.name, "加载中…", `<div class="empty">正在解析…</div>`, file.path);
+  const version = openPreview(file.name, "加载中…", `<div class="empty">正在解析…</div>`, file.path);
+  const isCurrent = () => previewVersion === version && !$("#preview-modal").hidden;
   try {
     const r = await api("/api/preview?path=" + encodeURIComponent(file.path));
+    if (!isCurrent()) return;
     if (r.kind === "image") {
       openPreview(file.name, `${file.size} KB · 图片`,
         `<img src="${imgSrc(r.url)}" alt="${esc(file.name)}">`, file.path);
@@ -1570,7 +1666,7 @@ async function previewFile(file) {
       return;
     }
     const office = /\.(docx?|xlsx?|pptx?)$/i.test(file.name);
-    openPreview(file.name, `${r.type} · ${r.chars} 字 · ${file.size} KB`,
+    const displayed = openPreview(file.name, `${r.type} · ${r.chars} 字 · ${file.size} KB`,
       `<pre>${esc(r.text || "（没有可显示的文本）")}</pre>`, file.path);
     if (office) {
       const meta = $("#preview-meta");
@@ -1582,6 +1678,7 @@ async function previewFile(file) {
         btn.disabled = true;
         btn.textContent = "渲染中…";
         const pdf = await api("/api/preview/pdf?path=" + encodeURIComponent(file.path));
+        if (previewVersion !== displayed || $("#preview-modal").hidden) return;
         if (!pdf.ok) {
           btn.textContent = "看真实版式";
           btn.disabled = false;
@@ -1596,7 +1693,7 @@ async function previewFile(file) {
       meta.appendChild(btn);
     }
   } catch (e) {
-    openPreview(file.name, "预览失败", `<div class="empty">${esc(e.message)}</div>`, file.path);
+    if (isCurrent()) openPreview(file.name, "预览失败", `<div class="empty">${esc(e.message)}</div>`, file.path);
   }
 }
 function openLightbox(src) {

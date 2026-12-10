@@ -703,6 +703,18 @@ html.desktop .sidebar .brand {
   box-shadow: 0 24px 64px #00000073, 0 2px 0 #ffffff08 inset;
 }
 .modal-card.wide { width: min(760px, 100%); }
+.layout-comparison .preview-card { width: min(1160px, 100%); }
+.layout-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.layout-pair h3 { margin: 0 0 4px; font-size: 14px; }
+.layout-pair a { display: inline-block; color: var(--text); margin-bottom: 8px; }
+.layout-pair .pdf-frame { height: 43vh; }
+.layout-pagination { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
+.layout-page-image { display: block; width: 100%; height: 43vh; object-fit: contain; object-position: top; }
+.layout-summary { margin-bottom: 12px; }
+.layout-summary ul { margin: 4px 0 0; padding-inline-start: 22px; }
+@media (max-width: 720px) {
+  .layout-pair { grid-template-columns: minmax(0, 1fr); }
+}
 .modal-card h2 { margin: 0 0 6px; font-size: 17px; font-weight: 620; }
 .modal-hint { margin: 0 0 18px; font-size: 12.5px; color: var(--muted); }
 

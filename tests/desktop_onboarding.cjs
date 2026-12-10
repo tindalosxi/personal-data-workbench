@@ -19,6 +19,16 @@ async function main() {
     await form.getByRole("status").getByText("已生成，结构校验通过", { exact: true }).waitFor();
     await form.getByRole("button", { name: "查看文字预览" }).click();
     await window.locator("#preview-modal").getByText(/请假条.*\.docx/).waitFor();
+    if (process.env.DOC_FACTORY_TEST_LAYOUT === "1") {
+      await window.locator("#preview-close").click();
+      await form.getByRole("button", { name: "对照原件版式" }).click();
+      for (const title of ["模板原件", "生成件"]) {
+        const image = window.getByRole("img", { name: title + "，第 1 页" });
+        await image.waitFor();
+        await image.evaluate(element => element.decode());
+        assert.ok(await image.evaluate(element => element.naturalWidth > 0));
+      }
+    }
     console.log("官方 Electron 桌面包已启动并完成首次文档生成、校验和预览");
   } finally {
     await app.close();

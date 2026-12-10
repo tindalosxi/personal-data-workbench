@@ -34,6 +34,10 @@ def render_pdf(source: Path, destination: Path, profile: Path) -> Path:
         raise RuntimeError("找不到 LibreOffice。请安装或通过 SOFFICE_PATH 指定可执行文件。")
     if source.suffix.lower() not in FORMATS:
         raise ValueError(f"不支持渲染 {source.suffix} 格式。")
+    if os.name == "nt" and executable.name.lower() == "soffice.exe":
+        console_executable = executable.with_suffix(".com")
+        if console_executable.is_file():
+            executable = console_executable
     source = source.resolve()
     destination.mkdir(parents=True, exist_ok=True)
     pdf = destination / (source.stem + ".pdf")
