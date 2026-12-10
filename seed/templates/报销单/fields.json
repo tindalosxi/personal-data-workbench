@@ -1,0 +1,190 @@
+{
+  "template": "报销单",
+  "version": 1,
+  "created": "2026-12-08",
+  "source": "source.xlsx",
+  "working_copy": "template.xlsx",
+  "output_pattern": "报销单_{用途}_{YYYYMMDD}.xlsx",
+  "notes": "只改 template.xlsx 里单元格的 {{槽位}}，不新增/删除行列，合并单元格、列宽、冻结窗格全部保留。source.xlsx 是对比基准，不要动。",
+  "fields": [
+    {
+      "name": "姓名",
+      "label": "报销人姓名",
+      "type": "string",
+      "required": true,
+      "profile_field": "姓名",
+      "example": "王五",
+      "constraints": "全名；表头与签字处同名即可",
+      "order": 1
+    },
+    {
+      "name": "部门",
+      "label": "部门",
+      "type": "string",
+      "required": true,
+      "profile_field": "部门",
+      "example": "市场部",
+      "constraints": "与 profile 一致",
+      "order": 2
+    },
+    {
+      "name": "事由",
+      "label": "报销事由",
+      "type": "string",
+      "required": true,
+      "example": "出差交通费",
+      "constraints": "≤20 字，不带标点结尾",
+      "order": 3
+    },
+    {
+      "name": "提交日期",
+      "label": "报销日期",
+      "type": "date",
+      "required": false,
+      "default": "今天",
+      "example": "2026-12-08",
+      "constraints": "格式化为 YYYY年M月D日，月日不补零",
+      "order": 4
+    },
+    {
+      "name": "发票张数",
+      "label": "附件发票张数",
+      "type": "number",
+      "required": false,
+      "default": 1,
+      "example": 2,
+      "constraints": "整数",
+      "order": 5
+    },
+    {
+      "name": "明细1_日期",
+      "label": "第1条 · 日期",
+      "type": "date",
+      "required": true,
+      "example": "2026-12-03",
+      "constraints": "YYYY年M月D日",
+      "order": 6
+    },
+    {
+      "name": "明细1_类别",
+      "label": "第1条 · 费用类别",
+      "type": "string",
+      "required": true,
+      "example": "交通费",
+      "constraints": "交通费/差旅费/办公费/餐饮费等，按单位科目表",
+      "order": 7
+    },
+    {
+      "name": "明细1_说明",
+      "label": "第1条 · 说明",
+      "type": "string",
+      "required": true,
+      "example": "打车去客户处",
+      "constraints": "≤20 字",
+      "order": 8
+    },
+    {
+      "name": "明细1_金额",
+      "label": "第1条 · 金额（元）",
+      "type": "number",
+      "required": true,
+      "example": 386.5,
+      "constraints": "最多两位小数；写成数字，会自动带两位格式",
+      "order": 9
+    },
+    {
+      "name": "明细2_日期",
+      "label": "第2条 · 日期",
+      "type": "date",
+      "required": false,
+      "example": "2026-12-04",
+      "constraints": "同上",
+      "order": 10
+    },
+    {
+      "name": "明细2_类别",
+      "label": "第2条 · 费用类别",
+      "type": "string",
+      "required": false,
+      "example": "办公费",
+      "constraints": "同上",
+      "order": 11
+    },
+    {
+      "name": "明细2_说明",
+      "label": "第2条 · 说明",
+      "type": "string",
+      "required": false,
+      "example": "打印耗材",
+      "constraints": "同上",
+      "order": 12
+    },
+    {
+      "name": "明细2_金额",
+      "label": "第2条 · 金额（元）",
+      "type": "number",
+      "required": false,
+      "example": 52.8,
+      "constraints": "同上",
+      "order": 13
+    },
+    {
+      "name": "明细3_日期",
+      "label": "第3条 · 日期",
+      "type": "date",
+      "required": false,
+      "example": "",
+      "constraints": "最多 3 条明细，超了请拆单（模板固定 3 行）",
+      "order": 14
+    },
+    {
+      "name": "明细3_类别",
+      "label": "第3条 · 费用类别",
+      "type": "string",
+      "required": false,
+      "example": "",
+      "constraints": "同上",
+      "order": 15
+    },
+    {
+      "name": "明细3_说明",
+      "label": "第3条 · 说明",
+      "type": "string",
+      "required": false,
+      "example": "",
+      "constraints": "同上",
+      "order": 16
+    },
+    {
+      "name": "明细3_金额",
+      "label": "第3条 · 金额（元）",
+      "type": "number",
+      "required": false,
+      "example": "",
+      "constraints": "同上",
+      "order": 17
+    },
+    {
+      "name": "合计小写",
+      "label": "合计（小写）",
+      "type": "number",
+      "required": false,
+      "default_from": "由明细金额自动求和",
+      "example": 439.3,
+      "constraints": "不给就自动算；给了以你为准（可处理补差）",
+      "order": 18
+    },
+    {
+      "name": "合计大写",
+      "label": "合计（大写）",
+      "type": "string",
+      "required": false,
+      "default_from": "由合计小写自动转换",
+      "example": "肆佰叁拾玖元叁角整",
+      "constraints": "财务大写；脚本生成后不要手改，改小写重生成",
+      "order": 19
+    }
+  ],
+  "forbidden": ["李四", "技术部"],
+  "forbidden_note": "模板里的示例数据，生成件里绝不能出现。verify.py 会用基线里的同名数组拦截。"
+}

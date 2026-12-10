@@ -1,0 +1,21 @@
+# 默认按 UTF-8 文本处理；Windows 批处理保留 CRLF
+* text=auto eol=lf
+*.py   text eol=lf
+*.md   text eol=lf
+*.js   text eol=lf
+*.css  text eol=lf
+*.html text eol=lf
+*.json text eol=lf
+*.yml  text eol=lf
+*.cmd  text eol=crlf
+*.bat  text eol=crlf
+
+# 二进制：不要做换行符转换，也不要在 diff 里展开
+*.docx binary
+*.xlsx binary
+*.pptx binary
+*.png  binary
+*.jpg  binary
+*.ico  binary
+*.zip  binary
+*.exe  binary

@@ -1,0 +1,133 @@
+{
+  "template": "项目汇报",
+  "version": 1,
+  "created": "2026-12-08",
+  "source": "source.pptx",
+  "working_copy": "template.pptx",
+  "output_pattern": "项目汇报_{项目名}_{YYYYMMDD}.pptx",
+  "notes": "只改占位符里的 run 文字，不动页数、不动位置。页数与占位符坐标由 verify.py 比对，add_slide 或移动都会 FAIL。",
+  "fields": [
+    {
+      "name": "项目名",
+      "label": "项目名称（封面标题）",
+      "type": "string",
+      "required": true,
+      "example": "灵犀中台一期",
+      "constraints": "≤20 字，不加书名号",
+      "order": 1
+    },
+    {
+      "name": "汇报人",
+      "label": "汇报人",
+      "type": "string",
+      "required": true,
+      "profile_field": "姓名",
+      "example": "王五",
+      "constraints": "封面与末页两处",
+      "order": 2
+    },
+    {
+      "name": "部门",
+      "label": "部门",
+      "type": "string",
+      "required": true,
+      "profile_field": "部门",
+      "example": "技术部",
+      "constraints": "封面子标题",
+      "order": 3
+    },
+    {
+      "name": "汇报日期",
+      "label": "汇报日期",
+      "type": "date",
+      "required": false,
+      "default": "今天",
+      "example": "2026-12-08",
+      "constraints": "YYYY年M月D日，月日不补零",
+      "order": 4
+    },
+    {
+      "name": "背景1",
+      "label": "项目背景 · 第1条",
+      "type": "string",
+      "required": true,
+      "example": "业务侧 6 个系统各自维护客户数据，口径不一致",
+      "constraints": "一条一句，≤40 字，带数字更好",
+      "order": 5
+    },
+    {
+      "name": "背景2",
+      "label": "项目背景 · 第2条",
+      "type": "string",
+      "required": false,
+      "example": "每月手工对账 3 人日，错单率 2.3%",
+      "constraints": "没写就填“—”",
+      "order": 6
+    },
+    {
+      "name": "背景3",
+      "label": "项目背景 · 第3条",
+      "type": "string",
+      "required": false,
+      "example": "2026-10-15 立项，预算 68 万元",
+      "constraints": "没写就填“—”",
+      "order": 7
+    },
+    {
+      "name": "进展1",
+      "label": "进展与数据 · 第1条",
+      "type": "string",
+      "required": true,
+      "example": "接口联调完成 12/12，通过率 100%",
+      "constraints": "必须有可验证的结果或数字",
+      "order": 8
+    },
+    {
+      "name": "进展2",
+      "label": "进展与数据 · 第2条",
+      "type": "string",
+      "required": false,
+      "example": "数据标准梳理完成，主数据覆盖 8 类",
+      "constraints": "没写就填“—”",
+      "order": 9
+    },
+    {
+      "name": "进展3",
+      "label": "进展与数据 · 第3条",
+      "type": "string",
+      "required": false,
+      "example": "已支出 41.2 万元，占预算 60.6%",
+      "constraints": "没写就填“—”",
+      "order": 10
+    },
+    {
+      "name": "风险1",
+      "label": "风险与下一步 · 第1条",
+      "type": "string",
+      "required": true,
+      "example": "外包 12 月费用 2.0 万元尚未结算",
+      "constraints": "风险要写影响和责任人，不写“加强沟通”",
+      "order": 11
+    },
+    {
+      "name": "风险2",
+      "label": "风险与下一步 · 第2条",
+      "type": "string",
+      "required": false,
+      "example": "主数据接入依赖业务部门配合，列月度风险清单",
+      "constraints": "没写就填“—”",
+      "order": 12
+    },
+    {
+      "name": "风险3",
+      "label": "风险与下一步 · 第3条",
+      "type": "string",
+      "required": false,
+      "example": "下一步：12 月完成压测，2027-01 上线演练",
+      "constraints": "没写就填“—”",
+      "order": 13
+    }
+  ],
+  "forbidden": ["李四", "技术部", "灵犀中台一期项目汇报"],
+  "forbidden_note": "模板里的示例数据，生成件里绝不能出现。verify.py 用基线里的同名数组拦截（PPT 也支持了）。"
+}

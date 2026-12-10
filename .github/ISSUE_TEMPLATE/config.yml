@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: 先看文档
+    url: https://github.com/
+    about: README 的「能力边界」写了哪些做不到，先确认不是这个

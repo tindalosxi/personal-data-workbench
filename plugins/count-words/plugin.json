@@ -1,0 +1,13 @@
+{
+  "name": "count_words",
+  "description": "统计项目内某个文本/Word 文件的字数、段落数。用户问“这份多少字”“有几段”时用。",
+  "entry": "tool.py",
+  "enabled": true,
+  "parameters": {
+    "type": "object",
+    "properties": {
+      "path": {"type": "string", "description": "相对项目根目录的文件路径，如 data/outputs/2026/12/x.docx"}
+    },
+    "required": ["path"]
+  }
+}

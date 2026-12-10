@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>文档工厂 Agent</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2310151c'/%3E%3Crect x='14' y='10' width='36' height='44' rx='6' fill='%236f9bff'/%3E%3Crect x='21' y='26' width='22' height='4' rx='2' fill='%230b1220'/%3E%3Crect x='21' y='35' width='22' height='4' rx='2' fill='%230b1220'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/web/app.css">
+</head>
+<body>
+<div class="app">
+
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="logo" aria-hidden="true">文</div>
+      <div class="brand-text">
+        <div class="brand-name">文档工厂</div>
+        <div class="brand-sub">个人数据中枢 · Agent</div>
+      </div>
+    </div>
+
+    <button id="new-chat" class="btn-new">
+      <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+      新建对话
+    </button>
+
+    <div class="side-search">
+      <svg class="ico" viewBox="0 0 16 16" aria-hidden="true">
+        <circle cx="7" cy="7" r="4.2" fill="none" stroke="currentColor" stroke-width="1.4"/>
+        <path d="M10.3 10.3 14 14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+      </svg>
+      <input id="search" type="search" placeholder="搜索会话标题或内容" aria-label="搜索会话">
+    </div>
+
+    <div class="side-label">会话</div>
+    <nav id="sessions" class="sessions" aria-label="会话列表"></nav>
+
+    <div class="side-foot">
+      <button id="open-settings" class="btn-ghost">
+        <svg class="ico" viewBox="0 0 16 16" aria-hidden="true">
+          <path d="M2.4 5h11.2M2.4 11h11.2" fill="none" stroke="currentColor"
+                stroke-width="1.4" stroke-linecap="round"/>
+          <circle cx="6.2" cy="5" r="1.7" fill="currentColor"/>
+          <circle cx="10" cy="11" r="1.7" fill="currentColor"/>
+        </svg>
+        模型设置
+      </button>
+      <button id="open-outputs" class="btn-ghost">
+        <svg class="ico" viewBox="0 0 16 16" aria-hidden="true">
+          <path d="M4.2 2.4h4.6L12 5.6v8H4.2z" fill="none" stroke="currentColor"
+                stroke-width="1.3" stroke-linejoin="round"/>
+          <path d="M8.6 2.6v3.2h3" fill="none" stroke="currentColor"
+                stroke-width="1.3" stroke-linejoin="round"/>
+          <path d="M6 8.6h4M6 10.8h4" fill="none" stroke="currentColor"
+                stroke-width="1.2" stroke-linecap="round"/>
+        </svg>
+        历史记录
+      </button>
+      <button id="open-favorites" class="btn-ghost">
+        <svg class="ico" viewBox="0 0 16 16" aria-hidden="true">
+          <path d="M8 2.4l1.7 3.5 3.8.6-2.8 2.6.7 3.8L8 11.1l-3.4 1.8.7-3.8L2.5 6.5l3.8-.6z"
+                fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/>
+        </svg>
+        收藏夹
+      </button>
+      <div id="mode-badge" class="mode-badge" role="status">连接中…</div>
+    </div>
+  </aside>
+  <div id="drawer-backdrop" class="drawer-backdrop" hidden></div>
+
+  <div class="stage">
+    <header class="topbar">
+      <button id="menu" class="btn-icon menu-btn" title="会话列表" aria-label="会话列表">
+        <svg viewBox="0 0 16 16" aria-hidden="true" width="15" height="15">
+          <path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11" fill="none" stroke="currentColor"
+                stroke-width="1.5" stroke-linecap="round"/>
+        </svg>
+      </button>
+      <div class="topbar-title" id="chat-title">新会话</div>
+      <div class="topbar-right">
+        <span id="usage" class="chip usage" hidden></span>
+        <button id="model-chip" class="chip" type="button" data-no-tip="1" aria-haspopup="dialog" aria-expanded="false">未配置模型</button>
+      <div id="model-pop" class="model-pop" hidden role="dialog" aria-label="切换模型">
+        <input id="model-search" class="model-search" type="text" placeholder="搜索模型…" autocomplete="off">
+        <div id="model-list" class="model-list"></div>
+        <button id="mp-custom" class="mp-custom" type="button">配置自定义模型</button>
+      </div>
+        <button id="reload-ui" class="btn-icon" title="刷新界面" aria-label="刷新界面">
+          <svg viewBox="0 0 16 16" aria-hidden="true" width="15" height="15">
+            <path d="M13 8a5 5 0 1 1-1.6-3.7" fill="none" stroke="currentColor"
+                  stroke-width="1.4" stroke-linecap="round"/>
+            <path d="M13 2.4v3.4h-3.4" fill="none" stroke="currentColor"
+                  stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </button>
+        <button id="theme-toggle" class="btn-icon" title="切换深浅色" aria-label="切换深浅色">
+          <svg viewBox="0 0 16 16" aria-hidden="true" width="15" height="15">
+            <path d="M13 9.4A5.4 5.4 0 0 1 6.6 3 5.6 5.6 0 1 0 13 9.4z" fill="none"
+                  stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>
+          </svg>
+        </button>
+        <button id="open-settings-2" class="btn-icon" title="模型设置" aria-label="模型设置">
+          <svg viewBox="0 0 16 16" aria-hidden="true" width="15" height="15">
+            <path d="M2.4 5h11.2M2.4 11h11.2" fill="none" stroke="currentColor"
+                  stroke-width="1.4" stroke-linecap="round"/>
+            <circle cx="6.2" cy="5" r="1.7" fill="currentColor"/>
+            <circle cx="10" cy="11" r="1.7" fill="currentColor"/>
+          </svg>
+        </button>
+      </div>
+      <div class="win-controls" aria-label="窗口控制">
+        <button id="win-min" class="win-btn" title="最小化" aria-label="最小化">
+          <svg viewBox="0 0 12 12" aria-hidden="true" width="12" height="12">
+            <path d="M2 6h8" fill="none" stroke="currentColor" stroke-width="1.1"/>
+          </svg>
+        </button>
+        <button id="win-max" class="win-btn" title="最大化" aria-label="最大化">
+          <svg viewBox="0 0 12 12" aria-hidden="true" width="12" height="12">
+            <rect x="2.6" y="2.6" width="6.8" height="6.8" fill="none"
+                  stroke="currentColor" stroke-width="1.1"/>
+          </svg>
+        </button>
+        <button id="win-close" class="win-btn close" title="关闭" aria-label="关闭">
+          <svg viewBox="0 0 12 12" aria-hidden="true" width="12" height="12">
+            <path d="M3 3l6 6M9 3l-6 6" fill="none" stroke="currentColor"
+                  stroke-width="1.1" stroke-linecap="round"/>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <section id="messages" class="messages" aria-live="polite">
+      <div class="welcome">
+        <h1>告诉我需求就行</h1>
+        <p>说清要什么文档、什么格式，我直接做成 Word / Excel / PPT；也能按收藏夹里的成品复刻，或查本地资料、把文件入库。</p>
+        <div class="suggestions">
+          <button class="sug" data-send="做一份 Word 请假条：标题黑体二号加粗居中，正文仿宋_GB2312 三号、行距28磅、首行缩进2字符。内容：王五 市场部 因家中有事请假3天，2026年12月14日至16日">按格式生成 Word</button>
+          <button class="sug" data-send="模板">看有哪些模板</button>
+          <button class="sug" data-send="查 年假">查「年假」</button>
+          <button class="sug" data-send="产出">看历史生成记录</button>
+        </div>
+        <p class="welcome-foot" id="welcome-foot"></p>
+      </div>
+    </section>
+
+    <button id="jump" class="jump" hidden>↓ 新消息</button>
+
+    <footer class="composer-rail">
+      <div id="queue" class="queue" hidden aria-label="排队中的消息"></div>
+      <div id="fav-chips" class="fav-chips" hidden aria-label="已选用的收藏模板"></div>
+      <div id="pending" class="pending" hidden aria-label="待发送的图片"></div>
+      <div class="composer">
+        <button id="attach" class="btn-attach" title="添加图片" aria-label="添加图片">
+          <svg viewBox="0 0 16 16" aria-hidden="true" width="16" height="16">
+            <path d="M9.8 3.6 5 8.4a2.1 2.1 0 0 0 3 3l4.6-4.6a3.2 3.2 0 0 0-4.5-4.5L3.4 6.9a4.6 4.6 0 0 0 6.5 6.5l3.2-3.2"
+                  fill="none" stroke="currentColor" stroke-width="1.4"
+                  stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </button>
+        <label class="sr-only" for="input">输入消息</label>
+        <textarea id="input" rows="1" placeholder="说点什么…（Enter 发送，Shift+Enter 换行，可直接粘贴截图）"></textarea>
+        <button id="send" class="btn-send" title="发送" aria-label="发送">
+          <svg viewBox="0 0 16 16" aria-hidden="true" width="16" height="16">
+            <path d="M8 13V3.4M4.2 7.2 8 3.4l3.8 3.8" fill="none" stroke="currentColor"
+                  stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </button>
+      </div>
+      <div class="composer-hint" id="composer-hint"></div>
+      <div class="usage-bar" id="usage-bar" hidden></div>
+      <div id="turn-nav" class="turn-nav" hidden>
+        <button id="turn-prev" title="上一轮" aria-label="上一轮">↑</button>
+        <span id="turn-count">0/0 轮</span>
+        <button id="turn-next" title="下一轮" aria-label="下一轮">↓</button>
+      </div>
+      <input id="file-input" type="file" accept="image/*,.docx,.xlsx,.pptx,.md,.txt,.csv,.html" multiple hidden>
+    </footer>
+  </div>
+</div>
+
+<!-- 设置 -->
+<div class="modal" id="settings-modal" hidden>
+  <div class="modal-card settings-card" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+    <header class="set-head">
+      <h2 id="settings-title">设置</h2>
+      <button id="cfg-close" class="set-x" aria-label="关闭设置" title="关闭">✕</button>
+    </header>
+
+    <div class="set-body">
+      <nav class="set-nav" role="tablist" aria-label="设置分类">
+        <button class="set-tab active" data-pane="general" role="tab" aria-selected="true">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="2.4" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M8 1.8v2M8 12.2v2M1.8 8h2M12.2 8h2M3.6 3.6l1.4 1.4M11 11l1.4 1.4M12.4 3.6L11 5M5 11l-1.4 1.4" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+          通用设置
+        </button>
+        <button class="set-tab" data-pane="model" role="tab" aria-selected="false">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.6 4.4h10.8M2.6 8h10.8M2.6 11.6h10.8" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/><circle cx="6" cy="4.4" r="1.7" fill="currentColor"/><circle cx="10" cy="11.6" r="1.7" fill="currentColor"/></svg>
+          模型
+        </button>
+        <button class="set-tab" data-pane="skills" role="tab" aria-selected="false">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.2l1.6 3.3 3.6.5-2.6 2.5.6 3.6L8 10.4l-3.2 1.7.6-3.6L2.8 6l3.6-.5z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg>
+          技能
+        </button>
+        <button class="set-tab" data-pane="data" role="tab" aria-selected="false">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><ellipse cx="8" cy="4" rx="5" ry="2" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M3 4v8c0 1.1 2.2 2 5 2s5-.9 5-2V4M3 8c0 1.1 2.2 2 5 2s5-.9 5-2" fill="none" stroke="currentColor" stroke-width="1.3"/></svg>
+          数据
+        </button>
+        <button class="set-tab" data-pane="plugins" role="tab" aria-selected="false">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 2.6h4v2.2h2.2v4H14v2.6h-2v2.2H6v-2.2H3.8V7h2.4V4.8H6z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg>
+          插件
+        </button>
+      </nav>
+
+      <div class="set-panes">
+        <section class="set-pane" data-pane="general">
+          <h3 class="pane-title">通用设置</h3>
+          <label class="field">
+            <span>发送键行为</span>
+            <select id="cfg-enter">
+              <option value="enter">Enter 发送，Shift+Enter 换行</option>
+              <option value="ctrl">Ctrl+Enter 发送，Enter 换行</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>工具步骤展示</span>
+            <select id="cfg-tools">
+              <option value="standard">标准：标题 + 参数摘要</option>
+              <option value="compact">简洁：只显示标题</option>
+              <option value="full">完整：默认展开输出</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>工具步骤收起时机</span>
+            <select id="cfg-collapse">
+              <option value="completion">回答结束后自动收起</option>
+              <option value="nextInput">下次发消息时收起</option>
+              <option value="never">一直展开</option>
+            </select>
+          </label>
+          <p class="pane-note">界面偏好存在本机，切换后立即生效。</p>
+
+          <div class="desk-only" id="desk-prefs" hidden>
+            <h4>桌面</h4>
+            <div class="row-switch">
+              <span>关闭窗口时最小化到托盘</span>
+              <button class="sk-switch" id="pref-tray" role="switch" aria-checked="false"><span></span></button>
+            </div>
+            <div class="row-switch">
+              <span>开机自启</span>
+              <button class="sk-switch" id="pref-autostart" role="switch" aria-checked="false"><span></span></button>
+            </div>
+          </div>
+
+          <div class="shortcuts">
+            <h4>快捷键</h4>
+            <div class="sc-grid">
+              <span class="sc-keys"><kbd>Ctrl</kbd><kbd>C</kbd></span><span>复制选中内容</span>
+              <span class="sc-keys"><kbd>Ctrl</kbd><kbd>X</kbd></span><span>剪切</span>
+              <span class="sc-keys"><kbd>Ctrl</kbd><kbd>V</kbd></span><span>粘贴</span>
+              <span class="sc-keys"><kbd>Ctrl</kbd><kbd>A</kbd></span><span>全选</span>
+              <span class="sc-keys"><kbd>Ctrl</kbd><kbd>Z</kbd></span><span>撤销</span>
+              <span class="sc-keys"><kbd>Ctrl</kbd><kbd>Y</kbd></span><span>重做</span>
+              <span class="sc-keys"><kbd>Ctrl</kbd><kbd>K</kbd></span><span>搜索会话</span>
+              <span class="sc-keys"><kbd>Ctrl</kbd><kbd>N</kbd></span><span>新建会话</span>
+              <span class="sc-keys"><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>N</kbd></span><span>打开设置</span>
+              <span class="sc-keys"><kbd>Enter</kbd></span><span>发送（可在上方切换为 Ctrl+Enter）</span>
+              <span class="sc-keys"><kbd>Shift</kbd><kbd>Enter</kbd></span><span>换行</span>
+              <span class="sc-keys"><kbd>Esc</kbd></span><span>关闭弹窗 / 收起面板</span>
+              <span class="sc-keys"><kbd>F5</kbd></span><span>刷新界面</span>
+            </div>
+          </div>
+        </section>
+
+        <section class="set-pane" data-pane="model" hidden>
+          <h3 class="pane-title">模型</h3>
+          <p class="pane-note">支持任意 OpenAI 兼容接口（DeepSeek / OpenAI / 本地 Ollama、LM Studio 等）。key 只存在本机 <code>data/agent/config.json</code>，不会上传。</p>
+          <label class="field">
+            <span>供应商</span>
+            <select id="cfg-provider"></select>
+          </label>
+          <label class="field">
+            <span>接口地址</span>
+            <input id="cfg-base" placeholder="https://api.deepseek.com/v1" autocomplete="off">
+          </label>
+          <label class="field">
+            <span>模型名</span>
+            <input id="cfg-model" placeholder="deepseek-chat" autocomplete="off" list="model-options">
+            <datalist id="model-options"></datalist>
+          </label>
+          <label class="field">
+            <span>API Key</span>
+            <input id="cfg-key" type="password" placeholder="sk-…" autocomplete="off">
+          </label>
+          <div class="field-row">
+            <button id="cfg-fetch-models" class="btn-ghost">拉取模型列表</button>
+            <span id="cfg-model-count" class="pane-note inline"></span>
+          </div>
+          <button id="cfg-test" class="btn-ghost test-btn">测试连接</button>
+        </section>
+
+        <section class="set-pane" data-pane="skills" hidden>
+          <h3 class="pane-title">技能</h3>
+          <div class="sec-head">
+            <span class="sec-hint">SKILL.md 可带附属文件；启用后模型需要时调用 use_skill 读全文</span>
+            <button id="skill-install" class="btn-ghost">安装（.md / .zip）</button>
+            <input id="skill-file" type="file" accept=".md,.txt,.zip" hidden>
+          </div>
+          <div id="skills-list" class="skills-list" tabindex="0"></div>
+        </section>
+
+        <section class="set-pane" data-pane="data" hidden>
+          <h3 class="pane-title">数据与备份</h3>
+          <p class="pane-note">备份会打包 <code>data/</code>（不含 API key、产出物和待入库文件），恢复前会自动再备份一次当前数据。</p>
+          <div class="sec-head">
+            <span class="sec-hint" id="backup-hint">共 0 份备份</span>
+            <button id="backup-now" class="btn-ghost">立即备份</button>
+            <button id="sessions-export" class="btn-ghost">导出全部会话</button>
+            <button id="sessions-import" class="btn-ghost">导入会话包</button>
+            <input id="sessions-file" type="file" accept=".zip" hidden>
+            <button id="logs-open" class="btn-ghost">查看运行日志</button>
+            <button id="backup-open" class="btn-ghost" hidden>打开备份目录</button>
+          </div>
+          <div id="backup-list" class="backup-list"></div>
+        </section>
+
+        <section class="set-pane" data-pane="plugins" hidden>
+          <h3 class="pane-title">插件</h3>
+          <p class="pane-note">插件是一个能被模型调用的工具：<code>plugins/&lt;名&gt;/plugin.json</code> 声明参数，<code>tool.py</code> 从 stdin 读 JSON、向 stdout 输出结果。运行在独立子进程，90 秒超时。</p>
+          <div class="sec-head">
+            <span class="sec-hint" id="plugin-hint">共 0 个插件</span>
+            <button id="plugin-install" class="btn-ghost">安装（.zip）</button>
+            <input id="plugin-file" type="file" accept=".zip" hidden>
+          </div>
+          <div id="plugin-list" class="skills-list"></div>
+        </section>
+      </div>
+    </div>
+
+    <footer class="set-foot">
+      <span id="cfg-note" class="set-note"></span>
+      <span id="ui-version" class="set-version"></span>
+      <span class="spacer"></span>
+      <button id="cfg-cancel" class="btn-ghost">取消</button>
+      <button id="cfg-save" class="btn-primary">保存</button>
+    </footer>
+  </div>
+</div>
+
+<!-- 收藏夹 -->
+<div class="modal" id="fav-modal" hidden>
+  <div class="modal-card wide" role="dialog" aria-modal="true" aria-labelledby="fav-title">
+    <h2 id="fav-title">收藏夹</h2>
+    <p class="modal-hint">保存你认可的成品（Word / Excel / PPT）。以后做同类的，直接说「按收藏夹里的 XX 做」，模型会读样本复刻。</p>
+    <input id="fav-search" class="modal-input" type="text" placeholder="搜索收藏名称…" autocomplete="off">
+    <div id="fav-list" class="kb-list"></div>
+    <div class="modal-actions">
+      <span id="fav-count" class="preview-meta"></span>
+      <span class="spacer"></span>
+      <button id="fav-close" class="btn-ghost">关闭</button>
+    </div>
+  </div>
+</div>
+
+<!-- 历史生成记录 -->
+<div class="modal" id="outputs-modal" hidden>
+  <div class="modal-card wide" role="dialog" aria-modal="true" aria-labelledby="outputs-title">
+    <h2 id="outputs-title">历史生成记录</h2>
+    <div id="outputs-list" class="outputs"></div>
+    <div class="modal-actions">
+      <button id="outputs-close" class="btn-ghost">关闭</button>
+    </div>
+  </div>
+</div>
+
+<div class="lightbox" id="lightbox" hidden>
+  <button class="lightbox-close" id="lightbox-close" aria-label="关闭">×</button>
+  <img id="lightbox-img" alt="">
+</div>
+
+<!-- 预览 -->
+<div class="modal" id="preview-modal" hidden>
+  <div class="modal-card wide preview-card" role="dialog" aria-modal="true" aria-labelledby="preview-title">
+    <div class="preview-head">
+      <h2 id="preview-title">预览</h2>
+      <span class="preview-meta" id="preview-meta"></span>
+    </div>
+    <div id="preview-body" class="preview-body"></div>
+    <p class="modal-note" id="preview-note"></p>
+    <div class="modal-actions">
+      <a id="preview-download" class="btn-ghost" href="#" target="_blank" rel="noreferrer">用系统程序打开</a>
+      <span class="spacer"></span>
+      <button id="preview-close" class="btn-ghost">关闭</button>
+    </div>
+  </div>
+</div>
+
+<!-- 右键菜单（会话） -->
+<div id="ctx-menu" class="ctx-menu" role="menu" hidden>
+  <button class="ctx-item" data-act="rename" role="menuitem">
+    <svg viewBox="0 0 16 16" aria-hidden="true" width="14" height="14">
+      <path d="M11.4 2.6l2 2L6 12l-2.6.6L4 10z" fill="none" stroke="currentColor"
+            stroke-width="1.3" stroke-linejoin="round"/>
+    </svg>
+    重命名
+  </button>
+  <button class="ctx-item" data-act="pin" role="menuitem">
+    <svg viewBox="0 0 16 16" aria-hidden="true" width="14" height="14">
+      <path d="M9.4 2.4l4.2 4.2-1.8.5-2.6 2.6.4 3.1-1.3 1.3-3.6-3.6L2 13.2l-.6-.6 2.7-2.7-3.6-3.6 1.3-1.3 3.1.4 2.6-2.6z"
+            fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/>
+    </svg>
+    <span id="ctx-pin-label">置顶会话</span>
+  </button>
+  <button class="ctx-item" data-act="archive" role="menuitem">
+    <svg viewBox="0 0 16 16" aria-hidden="true" width="14" height="14">
+      <path d="M2.4 4.6h11.2v8.2H2.4zM2.4 4.6V3h11.2v1.6M6 7.6h4" fill="none"
+            stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/>
+    </svg>
+    <span id="ctx-archive-label">归档会话</span>
+  </button>
+  <button class="ctx-item" data-act="export" role="menuitem">
+    <svg viewBox="0 0 16 16" aria-hidden="true" width="14" height="14">
+      <path d="M8 2.6v8M5 7.6L8 10.6l3-3M3 12.6h10" fill="none" stroke="currentColor"
+            stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+    导出为 Markdown
+  </button>
+  <button class="ctx-item" data-act="copyid" role="menuitem">
+    <svg viewBox="0 0 16 16" aria-hidden="true" width="14" height="14">
+      <rect x="5.4" y="5.4" width="8" height="8" rx="1.4" fill="none" stroke="currentColor" stroke-width="1.2"/>
+      <path d="M3.4 10.6V3.4h7.2" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
+    </svg>
+    复制 Session ID
+  </button>
+  <button class="ctx-item danger" data-act="delete" role="menuitem">
+    <svg viewBox="0 0 16 16" aria-hidden="true" width="14" height="14">
+      <path d="M3 4.6h10M6.4 4.6V3.2h3.2v1.4M4.6 4.6l.6 8.2h5.6l.6-8.2" fill="none"
+            stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/>
+    </svg>
+    删除会话
+  </button>
+</div>
+
+<!-- 输入弹窗（替代系统 prompt） -->
+<div class="modal" id="input-modal" hidden>
+  <div class="modal-card narrow" role="dialog" aria-modal="true" aria-labelledby="input-title">
+    <h2 id="input-title">输入</h2>
+    <input id="input-value" class="modal-input" type="text" autocomplete="off">
+    <div class="modal-actions">
+      <span class="spacer"></span>
+      <button id="input-cancel" class="btn-ghost">取消</button>
+      <button id="input-ok" class="btn-primary">确定</button>
+    </div>
+  </div>
+
+<!-- 输入弹窗（替代系统 prompt） -->
+<div class="modal" id="input-modal" hidden>
+  <div class="modal-card narrow" role="dialog" aria-modal="true" aria-labelledby="input-title">
+    <h2 id="input-title">输入</h2>
+    <input id="input-value" class="modal-input" type="text" autocomplete="off">
+    <div class="modal-actions">
+      <span class="spacer"></span>
+      <button id="input-cancel" class="btn-ghost">取消</button>
+      <button id="input-ok" class="btn-primary">确定</button>
+    </div>
+  </div>
+</div>
+
+<!-- 确认弹窗 -->
+<div class="modal" id="confirm-modal" hidden>
+  <div class="modal-card narrow" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
+    <h2 id="confirm-title">确认</h2>
+    <p class="modal-hint" id="confirm-text"></p>
+    <div class="modal-actions">
+      <span class="spacer"></span>
+      <button id="confirm-cancel" class="btn-ghost">取消</button>
+      <button id="confirm-ok" class="btn-primary danger">删除</button>
+    </div>
+  </div>
+</div>
+
+<!-- 整窗拖拽提示 -->
+<div id="drop-overlay" class="drop-overlay" aria-hidden="true">
+  <div class="drop-card">
+    <svg viewBox="0 0 24 24" aria-hidden="true" width="26" height="26">
+      <path d="M12 3v12M7.5 10.5L12 15l4.5-4.5M4 19h16" fill="none" stroke="currentColor"
+            stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+    <b>松手就能添加</b>
+    <span>图片、Word、Excel、PPT、Markdown、文本都行</span>
+  </div>
+</div>
+
+<script src="/web/js/base.js"></script>
+  <script src="/web/app.js"></script>
+</body>
+</html>

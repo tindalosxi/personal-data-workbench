@@ -1,0 +1,38 @@
+name: 功能建议
+description: 想要它多做点什么 / 做得更好
+title: "[Feature] "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: scenario
+    attributes:
+      label: 你的场景
+      description: 什么情况下你会用到它？现在是怎么绕过去的？
+      placeholder: 每周要出 3 份周报，现在每次都要重新说一遍格式要求…
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: 你希望它怎么做
+      description: 具体到"输入什么、输出什么"最好
+  - type: dropdown
+    id: area
+    attributes:
+      label: 涉及哪块
+      options:
+        - 文档生成（Word/Excel/PPT）
+        - 模板与收藏夹
+        - 知识库与检索
+        - 模型与设置
+        - 界面交互
+        - 桌面版 / 打包
+        - 其他
+    validations:
+      required: true
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: 自查
+      options:
+        - label: 这不是"做不到的边界"（扫描件、宏文档、海报式排版等，README 里已说明）

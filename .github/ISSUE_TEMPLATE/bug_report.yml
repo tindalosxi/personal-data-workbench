@@ -1,0 +1,41 @@
+name: Bug 报告
+description: 报一个能复现的问题
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        先确认：`python tests/run_all.py` 能不能跑通？跑不通说明是环境问题，把输出贴上来更快定位。
+  - type: textarea
+    id: what
+    attributes:
+      label: 发生了什么
+      description: 你做了什么、期望是什么、实际是什么
+      placeholder: |
+        1. 打开界面，输入「做一份 Word 请假条…」
+        2. 期望生成 docx
+        3. 实际弹出「工具调用轮次超限」
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: 报错或日志
+      description: 界面上的错误文案、`data/agent/*.log` 片段
+      render: text
+  - type: input
+    id: env
+    attributes:
+      label: 环境
+      placeholder: Windows 11 / Python 3.12 / 网页版或桌面版 / 模型（如 deepseek-chat）
+    validations:
+      required: true
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: 自查
+      options:
+        - label: 我已确认 `python tests/run_all.py` 的结果（通过或不通过）
+        - label: 我填的信息里没有 API key、身份证号等敏感内容
+          required: true

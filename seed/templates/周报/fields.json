@@ -1,0 +1,125 @@
+{
+  "template": "周报",
+  "version": 1,
+  "created": "2026-12-08",
+  "source": "source.docx",
+  "working_copy": "template.docx",
+  "output_pattern": "周报_{周期}_{YYYYMMDD}.docx",
+  "notes": "只替换 template.docx 的 {{槽位}}。没给值的条目填“—”，不删段落——删段落会改结构，verify 会报走样。",
+  "fields": [
+    {
+      "name": "姓名",
+      "label": "姓名",
+      "type": "string",
+      "required": true,
+      "profile_field": "姓名",
+      "example": "王五",
+      "constraints": "信息栏与落款两处",
+      "order": 1
+    },
+    {
+      "name": "部门",
+      "label": "部门",
+      "type": "string",
+      "required": true,
+      "profile_field": "部门",
+      "example": "技术部",
+      "constraints": "信息栏",
+      "order": 2
+    },
+    {
+      "name": "周期",
+      "label": "周报周期",
+      "type": "string",
+      "required": true,
+      "default_from": "由开始/结束日期自动拼",
+      "example": "2026年12月1日—12月7日",
+      "constraints": "同年不重复年份；也可直接手填",
+      "order": 3
+    },
+    {
+      "name": "开始日期",
+      "label": "周期开始",
+      "type": "date",
+      "required": false,
+      "example": "2026-12-01",
+      "constraints": "给了就和结束日期一起拼周期，不用再填周期",
+      "order": 4
+    },
+    {
+      "name": "结束日期",
+      "label": "周期结束",
+      "type": "date",
+      "required": false,
+      "example": "2026-12-07",
+      "constraints": "≥ 开始日期",
+      "order": 5
+    },
+    {
+      "name": "本周工作1",
+      "label": "本周工作 · 第1条",
+      "type": "string",
+      "required": true,
+      "example": "完成 A 模块接口联调，联调通过率 100%",
+      "constraints": "结论先行，带数据；一条一句，不带句号",
+      "order": 6
+    },
+    {
+      "name": "本周工作2",
+      "label": "本周工作 · 第2条",
+      "type": "string",
+      "required": false,
+      "example": "修复线上问题 3 个，平均响应 2 小时",
+      "constraints": "没写就填“—”",
+      "order": 7
+    },
+    {
+      "name": "本周工作3",
+      "label": "本周工作 · 第3条",
+      "type": "string",
+      "required": false,
+      "example": "输出 B 方案初稿，已提交评审",
+      "constraints": "没写就填“—”",
+      "order": 8
+    },
+    {
+      "name": "下周计划1",
+      "label": "下周计划 · 第1条",
+      "type": "string",
+      "required": true,
+      "example": "完成 C 模块单元测试，覆盖率不低于 80%",
+      "constraints": "可验收，不写“继续推进”这类空话",
+      "order": 9
+    },
+    {
+      "name": "下周计划2",
+      "label": "下周计划 · 第2条",
+      "type": "string",
+      "required": false,
+      "example": "配合产品完成 D 需求评审",
+      "constraints": "没写就填“—”",
+      "order": 10
+    },
+    {
+      "name": "下周计划3",
+      "label": "下周计划 · 第3条",
+      "type": "string",
+      "required": false,
+      "example": "整理本月线上问题复盘",
+      "constraints": "没写就填“—”",
+      "order": 11
+    },
+    {
+      "name": "填写日期",
+      "label": "落款日期",
+      "type": "date",
+      "required": false,
+      "default": "今天",
+      "example": "2026-12-08",
+      "constraints": "YYYY年M月D日，月日不补零",
+      "order": 12
+    }
+  ],
+  "forbidden": ["李四", "技术部"],
+  "forbidden_note": "模板里的示例数据，生成件里绝不能出现。verify.py 会用基线里的同名数组拦截。"
+}

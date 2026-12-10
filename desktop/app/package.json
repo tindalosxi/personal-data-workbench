@@ -1,0 +1,9 @@
+{
+  "name": "doc-factory-agent",
+  "productName": "文档工厂 Agent",
+  "version": "1.0.0",
+  "description": "个人数据中枢 · 文档工厂 Agent 桌面版",
+  "main": "main.js",
+  "author": "local",
+  "license": "MIT"
+}

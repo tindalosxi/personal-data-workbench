@@ -1,0 +1,38 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: windows-latest
+    env:
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: 语法检查
+        run: python -m compileall -q agent scripts desktop/package.py tests
+
+      - name: 首次初始化（seed → data）
+        run: python scripts/bootstrap.py
+
+      - name: 三套回归
+        run: python tests/run_all.py
+
+      - name: 后端链路体检
+        run: python tests/backend_audit.py
+
+      - name: 上传回归报告
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: regression
+          path: tests/regression.md
+          if-no-files-found: ignore

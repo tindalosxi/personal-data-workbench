@@ -1,0 +1,41 @@
+# 个人数据 · 一律不进仓库
+data/
+backups/
+logs/
+
+# 桌面运行时与分发产物（各 300+ MB，按需用 package.py 重新生成）
+desktop/runtime/
+desktop/dist/
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+
+# 测试临时产物
+tests/_*.png
+tests/_*.log
+tests/fixtures/_out/
+
+# 系统与编辑器
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+
+# 本地配置
+*.local
+.env
+
+# 本地草稿（截图、一次性探针、临时脚本）
+scratch/
+tests/_*
+
+# 本地打包/发布产物
+dist/
+
+# 自动生成的回归报告
+tests/regression.md

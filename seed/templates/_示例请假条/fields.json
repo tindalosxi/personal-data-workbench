@@ -1,0 +1,93 @@
+{
+  "template": "请假条",
+  "version": 1,
+  "created": "2026-12-08",
+  "source": "source.docx",
+  "working_copy": "template.docx",
+  "output_pattern": "请假条_{用途}_{YYYYMMDD}.docx",
+  "notes": "只替换 template.docx 里的 {{槽位}}，不重排任何格式。source.docx 是对比基准，不要动。",
+  "fields": [
+    {
+      "name": "姓名",
+      "label": "请假人姓名",
+      "type": "string",
+      "required": true,
+      "default_from": "profile/me.md 的姓名",
+      "example": "王五",
+      "constraints": "全名。正文、表格、落款三处都要替换",
+      "order": 1
+    },
+    {
+      "name": "部门",
+      "label": "部门",
+      "type": "string",
+      "required": true,
+      "default_from": "profile/me.md 的部门",
+      "example": "市场部",
+      "constraints": "在表格内",
+      "order": 2
+    },
+    {
+      "name": "事由",
+      "label": "请假事由",
+      "type": "string",
+      "required": true,
+      "default_from": null,
+      "example": "家中有事",
+      "constraints": "≤20 字，不带句号",
+      "order": 3
+    },
+    {
+      "name": "开始日期",
+      "label": "开始日期",
+      "type": "date",
+      "required": true,
+      "default_from": null,
+      "example": "2027-01-05",
+      "constraints": "格式化为 YYYY年M月D日，月日不补零",
+      "order": 4
+    },
+    {
+      "name": "结束日期",
+      "label": "结束日期",
+      "type": "date",
+      "required": true,
+      "default_from": null,
+      "example": "2027-01-07",
+      "constraints": "≥ 开始日期",
+      "order": 5
+    },
+    {
+      "name": "填写日期",
+      "label": "落款日期",
+      "type": "date",
+      "required": true,
+      "default_from": "今天",
+      "example": "2027-01-01",
+      "constraints": "格式同上",
+      "order": 6
+    },
+    {
+      "name": "天数",
+      "label": "请假天数（正文，大写中文）",
+      "type": "string",
+      "required": false,
+      "default_from": "由起止日期自动计算",
+      "example": "叁天",
+      "constraints": "正文用中文大写数字，如 叁天、伍天",
+      "order": 7
+    },
+    {
+      "name": "天数_表格",
+      "label": "请假天数（表格，阿拉伯数字）",
+      "type": "string",
+      "required": false,
+      "default_from": "由起止日期自动计算",
+      "example": "3天",
+      "constraints": "表格用阿拉伯数字。与正文写法不同是有意为之，不要统一",
+      "order": 8
+    }
+  ],
+  "forbidden": ["李四", "技术部"],
+  "forbidden_note": "模板里的示例数据，生成件里绝不能出现。verify.py 会用这份列表拦截。"
+}
