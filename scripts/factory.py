@@ -21,6 +21,7 @@
     python scripts/factory.py new   <模板> --set 姓名=王五 --set 事由=家中有事 ...
     python scripts/factory.py new   <模板> --json 字段.json
     python scripts/factory.py check <模板> <文件>
+    python scripts/factory.py layout-check <模板> <文件> --expect-text "需要完整显示的文字"
     python scripts/factory.py baseline <模板>              # 重新抽结构指纹
 
 退出码：0 成功；1 生成/校验失败；2 用法错；3 缺必填字段（字段表已打印）
@@ -503,6 +504,29 @@ def main(argv: list[str]) -> int:
             print("用法：factory.py check <模板> <文件>", file=sys.stderr)
             return 2
         return cmd_check(positional[0], positional[1])
+    if cmd == "layout-check":
+        from layout_check import check_layout
+
+        parser = argparse.ArgumentParser(prog="factory.py layout-check")
+        parser.add_argument("template", help="模板名")
+        parser.add_argument("document", type=Path, help="已生成的 Office 文档")
+        parser.add_argument("--expect-text", action="append", default=[], help="在 PDF 中核对完整文字，可重复传入")
+        options = parser.parse_args(rest)
+        if any(not text.strip() for text in options.expect_text):
+            parser.error("--expect-text 不能为空")
+        try:
+            directory = find_template(options.template)
+            source = directory / load_meta(directory)["source"]
+            findings = check_layout(source, options.document, options.expect_text)
+        except (KeyError, OSError, RuntimeError, ValueError, subprocess.SubprocessError) as exc:
+            print(f"无法检查版式。{exc}", file=sys.stderr)
+            return 2
+        for finding in findings:
+            print("需复核  " + finding)
+        if findings:
+            return 1
+        print(f"PDF 页数、纸张尺寸和方向一致，已核对 {len(options.expect_text)} 项指定文字。")
+        return 0
     if cmd == "new":
         if not rest or rest[0].startswith("--"):
             print("用法：factory.py new <模板> --set 键=值 …", file=sys.stderr)

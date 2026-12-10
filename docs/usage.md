@@ -34,3 +34,14 @@
 旧版编译过的模板可使用原始文件重新编译，以获得新版的部件保留和长文本处理。旧版在编译时已丢失的原文结构，不能从生成结果中恢复。
 
 按写作规范生成文档时，可参考 [Word 示例](写作规范示例.md)、[Excel 示例](写作规范-Excel示例.md)、[PowerPoint 示例](写作规范-PPT示例.md) 和 [格式规范字段](格式规范-schema.md)。
+
+## 核对打印版式
+
+安装 LibreOffice 后，可以用同一个渲染器对照原模板和生成件。先装版式检查所需的 PDF 库，再把模板名、生成文件和需要完整显示的文字传入命令。
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r requirements-layout.txt
+.\.venv\Scripts\python.exe scripts/factory.py layout-check 对账样本 .\生成件.xlsx --expect-text "鹭岛交付测试"
+```
+
+可重复使用 `--expect-text` 核对多个字段。命令报告分页、纸张尺寸、方向和指定文字的提取结果。退出码 `0` 表示已执行的检查通过，`1` 表示需要复核，`2` 表示无法运行检查。检查文字重叠、精确位置和各 Office 版本的显示时，仍需查看实际预览。

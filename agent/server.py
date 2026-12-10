@@ -1338,60 +1338,24 @@ def _outputs() -> list[dict]:
     } for p in files[:50]]
 
 
-SOFFICE_CANDIDATES = [
-    Path(os.environ.get("SOFFICE_PATH", "")),
-    Path(os.environ.get("DOC_FACTORY_SOFFICE", "")),
-    Path(r"C:\Program Files\LibreOffice\program\soffice.exe"),
-    Path(r"C:\Program Files (x86)\LibreOffice\program\soffice.exe"),
-    Path(os.path.expanduser(r"~\AppData\Local\Programs\LibreOffice\program\soffice.exe")),
-    Path(r"D:\LibreOffice\program\soffice.exe"),
-    Path(r"D:\Program Files\LibreOffice\program\soffice.exe"),
-]
 PREVIEW_DIR = ROOT / "data" / "agent" / "preview"
 
 
-def soffice_path() -> Path | None:
-    for p in SOFFICE_CANDIDATES:
-        try:
-            if str(p) and p.is_file():
-                return p
-        except Exception:
-            continue
-    return None
-
-
 def convert_to_pdf(target: Path) -> Path:
-    """用 LibreOffice 把 office 文档转成 PDF（缓存：路径+mtime 变了才重转）。"""
+    """将 Office 文档渲染成 PDF，按路径和修改时间缓存。"""
     import hashlib
-    import subprocess
+    from office_pdf import render_pdf
 
-    exe = soffice_path()
-    if exe is None:
-        raise RuntimeError("没装 LibreOffice，无法渲染真实版式（文本预览仍可用）")
-    if target.suffix.lower() not in {".docx", ".xlsx", ".pptx", ".doc", ".xls", ".ppt", ".odt"}:
-        raise RuntimeError(f"不支持转 PDF 的格式：{target.suffix}")
     key = hashlib.sha256(f"{target}|{target.stat().st_mtime_ns}".encode()).hexdigest()[:16]
     PREVIEW_DIR.mkdir(parents=True, exist_ok=True)
     cached = PREVIEW_DIR / f"{key}.pdf"
     if cached.is_file() and cached.stat().st_size > 0:
         return cached
-    tmp = PREVIEW_DIR / f"tmp-{key}"
-    tmp.mkdir(parents=True, exist_ok=True)
-    profile = (ROOT / "data" / "agent" / "lo-profile").as_uri()
-    proc = subprocess.run(
-        [str(exe), "--headless", "--norestore", "--nofirststartwizard",
-         f"-env:UserInstallation={profile}",
-         "--convert-to", "pdf", "--outdir", str(tmp), str(target)],
-        capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=180,
-    )
-    made = sorted(tmp.glob("*.pdf"))
-    if not made:
-        raise RuntimeError("转换失败：" + (proc.stdout or proc.stderr or "无输出")[:300])
-    made[0].replace(cached)
-    try:
-        tmp.rmdir()
-    except Exception:
-        pass
+    with tempfile.TemporaryDirectory(prefix=f"preview-{key}-", dir=PREVIEW_DIR) as folder:
+        workspace = Path(folder)
+        pdf = render_pdf(target, workspace / "output", workspace / "profile")
+        if not cached.is_file() or not cached.stat().st_size:
+            pdf.replace(cached)
     return cached
 
 

@@ -200,7 +200,8 @@ def dist(with_zip: bool = False) -> None:
         if src.is_dir():
             shutil.copytree(src, stage / name,
                             ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
-    for name in ("README.md", "AGENTS.md", "LICENSE", "requirements.txt", "启动桌面版.cmd"):
+    for name in ("README.md", "AGENTS.md", "LICENSE", "requirements.txt",
+                 "requirements-layout.txt", "启动桌面版.cmd"):
         src = ROOT / name
         if src.is_file():
             shutil.copy2(src, stage / name)
