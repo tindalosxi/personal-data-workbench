@@ -63,6 +63,7 @@ DSH = find_electron_home()
 EXE = "DocFactoryAgent.exe"
 RUNTIME_FILES = [
     "LICENSE", "LICENSES.chromium.html",
+    "chrome_elf.dll", "libEGL.dll", "libGLESv2.dll",
     "resources.pak", "icudtl.dat", "v8_context_snapshot.bin", "snapshot_blob.bin",
     "d3dcompiler_47.dll", "dxcompiler.dll", "dxil.dll", "ffmpeg.dll",
     "vk_swiftshader.dll", "vulkan-1.dll", "vk_swiftshader_icd.json",

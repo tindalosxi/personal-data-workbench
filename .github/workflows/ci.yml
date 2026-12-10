@@ -51,3 +51,38 @@ jobs:
           name: regression
           path: tests/regression.md
           if-no-files-found: ignore
+
+  desktop:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    env:
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: 安装文档依赖和官方 Electron
+        run: |
+          python -m pip install -r requirements.txt
+          npm install --no-save --no-package-lock playwright@1.64.1 electron@45.7.0
+
+      - name: 构建并启动桌面分发目录
+        run: |
+          $env:ELECTRON_HOME = (Resolve-Path node_modules/electron/dist).Path
+          $env:DOC_FACTORY_PYTHON = (Get-Command python).Source
+          python desktop/package.py --dist
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node tests/desktop_onboarding.cjs
+
+      - name: 上传桌面诊断日志
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: desktop-diagnostics
+          path: desktop/dist/DocFactoryAgent/data/agent/desktop-*.log
+          if-no-files-found: ignore
