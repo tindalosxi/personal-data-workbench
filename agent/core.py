@@ -992,7 +992,8 @@ def summarize_generate(out: str) -> str:
     else:
         return "生成未完成。\n\n" + out
     auto = next((l for l in lines if l.startswith("默认/预填值")), "")
-    return "\n".join(x for x in [path, verdict, auto] if x) + "\n\n完整体验报告在上面的工具卡片里。"
+    layout_notes = [line for line in lines if line.startswith("版式复核：")]
+    return "\n".join(x for x in [path, verdict, *layout_notes, auto] if x) + "\n\n完整体验报告在上面的工具卡片里。"
 
 
 def summarize_search(out: str, keyword: str) -> str:

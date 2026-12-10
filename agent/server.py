@@ -52,7 +52,7 @@ def _template_result(output: str) -> dict:
     return {"file": {"name": path.name, "path": path.relative_to(ROOT).as_posix(),
                      "size": round(path.stat().st_size / 1024, 1)},
             "verification": verification,
-            "issues": [line for line in lines if line.startswith("[FAIL]")]}
+            "issues": [line for line in lines if line.startswith(("[FAIL]", "版式复核："))]}
 
 
 def _normalize_base(raw: str) -> str:

@@ -25,7 +25,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from template_render import replace_text_runs
+from template_render import SUPPORTED, rewrite_office
 
 ROOT = Path(__file__).resolve().parent.parent
 TEMPLATES = ROOT / "data" / "templates"
@@ -124,60 +124,6 @@ def scan_file(path: Path) -> dict:
 
 # ---------------------------------------------------------------- 划槽
 
-def _replace_docx(path: Path, pairs: list[tuple[str, str]]) -> int:
-    from docx import Document
-    doc = Document(str(path))
-
-    def repl(paragraphs) -> int:
-        tokens = {old: "{{" + slot + "}}" for old, slot in pairs}
-        return sum(replace_text_runs(para.runs, tokens) for para in paragraphs)
-
-    hits = repl(doc.paragraphs)
-    for t in doc.tables:
-        for row in t.rows:
-            for cell in row.cells:
-                hits += repl(cell.paragraphs)
-    for sec in doc.sections:
-        for part in (sec.header, sec.footer):
-            hits += repl(part.paragraphs)
-    doc.save(str(path))
-    return hits
-
-
-def _replace_xlsx(path: Path, pairs: list[tuple[str, str]]) -> int:
-    from openpyxl import load_workbook
-    wb = load_workbook(path)
-    hits = 0
-    for ws in wb.worksheets:
-        for row in ws.iter_rows():
-            for cell in row:
-                if cell.data_type != "s" or not isinstance(cell.value, str):
-                    continue
-                text = cell.value
-                for old, slot in pairs:
-                    if old in text:
-                        text = text.replace(old, "{{" + slot + "}}")
-                        hits += 1
-                cell.value = text
-                cell.data_type = "s"
-    wb.save(path)
-    return hits
-
-
-def _replace_pptx(path: Path, pairs: list[tuple[str, str]]) -> int:
-    from pptx import Presentation
-    prs = Presentation(str(path))
-    hits = 0
-    tokens = {old: "{{" + slot + "}}" for old, slot in pairs}
-    for slide in prs.slides:
-        for shape in slide.shapes:
-            if not shape.has_text_frame:
-                continue
-            hits += sum(replace_text_runs(para.runs, tokens) for para in shape.text_frame.paragraphs)
-    prs.save(str(path))
-    return hits
-
-
 def create_template(name: str, source: Path, pairs: list[tuple[str, str]],
                     note: str = "") -> dict:
     name = name.strip()
@@ -189,21 +135,20 @@ def create_template(name: str, source: Path, pairs: list[tuple[str, str]],
     if not source.is_file():
         raise ValueError(f"源文件不存在：{source}")
 
-    target.mkdir(parents=True)
     ext = source.suffix.lower()
+    if ext not in SUPPORTED:
+        raise ValueError(f"不支持的格式：{ext}")
+    if any(not old or not slot or any(char in slot for char in "{}") for old, slot in pairs):
+        raise ValueError("原文和槽位名不能为空，槽位名不能含花括号。")
+    if len({old for old, _ in pairs}) != len(pairs) or len({slot for _, slot in pairs}) != len(pairs):
+        raise ValueError("原文和槽位名必须各自唯一。")
+    target.mkdir(parents=True)
     (target / f"source{ext}").write_bytes(source.read_bytes())
 
     # 划槽
     tpl = target / f"template{ext}"
     shutil.copyfile(source, tpl)
-    if ext == ".docx":
-        hits = _replace_docx(tpl, pairs)
-    elif ext == ".xlsx":
-        hits = _replace_xlsx(tpl, pairs)
-    elif ext == ".pptx":
-        hits = _replace_pptx(tpl, pairs)
-    else:
-        raise ValueError(f"不支持的格式：{ext}")
+    hits = rewrite_office(tpl, tpl, {old: "{{" + slot + "}}" for old, slot in pairs})
     if hits == 0:
         raise ValueError("一个都没替换成功：检查这些文字是否真的出现在文件里")
 

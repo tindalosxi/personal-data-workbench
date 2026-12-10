@@ -5,6 +5,7 @@ import shutil
 import sys
 import tempfile
 import threading
+import zipfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from unittest.mock import patch
@@ -48,6 +49,12 @@ def verify_formats(name, checks):
     print(name, json.dumps(checks, ensure_ascii=False))
     assert all(checks.values()), checks
 
+
+def modified_parts(source, generated):
+    with zipfile.ZipFile(source) as before, zipfile.ZipFile(generated) as after:
+        assert set(before.namelist()) == set(after.namelist())
+        return {name for name in before.namelist() if before.read(name) != after.read(name)}
+
 def office_checks(folder):
     wd = Document()
     wd.sections[0].left_margin = Cm(3.1)
@@ -69,6 +76,7 @@ def office_checks(folder):
         doc = Document(new)
         p = doc.paragraphs[0]
         verify_formats("Word", {
+            "只改到正文部件": modified_parts(wp, new) == {"word/document.xml"},
             "文字正确": p.text == "交付项目：鹭岛交付测试（内部评审）",
             "变量加粗": any("鹭岛交付测试" in r.text and r.bold for r in p.runs),
             "旁边斜体保留": any("内部评审" in r.text and r.italic for r in p.runs),
@@ -102,6 +110,10 @@ def office_checks(folder):
         check = load_workbook(new)
         out = check["项目对账"]
         verify_formats("Excel", {
+            "只改到目标工作表和样式": modified_parts(xp, new) == {"xl/worksheets/sheet2.xml", "xl/styles.xml"},
+            "缩排且未改列宽或邻格样式": out["A2"].alignment.shrinkToFit is True
+            and out.column_dimensions["A"].width == ws.column_dimensions["A"].width
+            and out["A3"].style_id == ws["A3"].style_id,
             "文字正确": out["A2"].value == "鹭岛交付测试",
             "求和公式和数字格式保留": out["D1"].value == "=SUM(B2:B3)" and out["B2"].number_format == "0.00",
             "含同名文字的公式未修改": out["D2"].value == '=COUNTIF(A2:A3,"竹海迁移")',
@@ -109,6 +121,9 @@ def office_checks(folder):
             and "A5:B5" in out.merged_cells and len(out._charts) == 1 and len(out.conditional_formatting) == 1,
         })
         check.close()
+        longer = cli("scripts/factory.py", "new", "对账样本", "--explicit-only",
+                     "--set", "项目名=" + "交付长文本" * 8, "--out", str(folder / "长文本.xlsx"))
+        assert longer.returncode == 0 and "版式复核：" in longer.stdout, longer.stdout + longer.stderr
 
     ppt = Presentation(ROOT / "seed" / "templates" / "项目汇报" / "source.pptx")
     title = ppt.slides[0].shapes.title
@@ -124,6 +139,7 @@ def office_checks(folder):
         pr = Presentation(new)
         out_title = pr.slides[0].shapes.title
         verify_formats("PPT", {
+            "只改到第一张幻灯片": modified_parts(pp, new) == {"ppt/slides/slide1.xml"},
             "文字正确": out_title.text == "鹭岛交付测试阶段汇报",
             "页数和占位符位置保留": len(pr.slides) == len(ppt.slides)
             and (out_title.left, out_title.top, out_title.width, out_title.height)
