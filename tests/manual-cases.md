@@ -104,15 +104,15 @@
 
 ## M3 验收 · 批量入库与检索定位（2026-12-08）
 
-**目标（PROJECT.md）**：丢 20 个文件，能检索、能引用、不爆上下文；任意一份 30 秒内定位。
+**目标**：批量导入 20 个示例文件后，任意一份都能在 30 秒内定位并引用。
 
 **入库结果**
 
 ```powershell
 python scripts/ingest.py docs --topic 调研            # 6 份
 python scripts/ingest.py prompts --topic 提示词        # 7 份
-python scripts/ingest.py README.md PROJECT.md BOOTSTRAP.md `
-  个人数据中枢-提示词包.md tests\cases.md tests\manual-cases.md --topic 项目文档   # 6 份
+python scripts/ingest.py README.md docs\usage.md docs\desktop.md `
+  docs\development.md tests\cases.md tests\manual-cases.md --topic 项目文档   # 6 份
 ```
 
 | 主题 | 份数 | 说明 |

@@ -11,12 +11,6 @@ if not exist "%EXE%" (
   exit /b 1
 )
 
-if not defined DOC_FACTORY_PYTHON (
-  if exist "%USERPROFILE%\.dsh\dsh-runtimes\dsh-primary-runtime\dependencies\python\python.exe" (
-    set "DOC_FACTORY_PYTHON=%USERPROFILE%\.dsh\dsh-runtimes\dsh-primary-runtime\dependencies\python\python.exe"
-  )
-)
-
 rem Detach through PowerShell: the app must outlive this console window.
 powershell -NoProfile -WindowStyle Hidden -Command "Start-Process -FilePath '%EXE%'"
 

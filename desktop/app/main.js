@@ -44,10 +44,8 @@ let serverProc = null;
 
 function pythonPath() {
   if (process.env.DOC_FACTORY_PYTHON) return process.env.DOC_FACTORY_PYTHON;
-  return process.env.USERPROFILE
-    ? path.join(process.env.USERPROFILE, ".dsh", "dsh-runtimes", "dsh-primary-runtime",
-                "dependencies", "python", "python.exe")
-    : "python";
+  const localPython = path.join(ROOT, ".venv", "Scripts", "python.exe");
+  return fs.existsSync(localPython) ? localPython : "python";
 }
 
 function freePort() {

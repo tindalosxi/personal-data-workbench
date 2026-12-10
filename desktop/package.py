@@ -32,13 +32,13 @@ APP = HERE / "app"
 def find_electron_home() -> Path | None:
     """找一个可复用的 Electron 目录（含 DeepSeek Harness.exe 或 electron.exe）。
 
-    顺序：DSH_RUNTIME / DOC_FACTORY_RUNTIME 环境变量 → 常见安装位置 → PATH。
+    优先使用显式指定的 Electron 目录，再查找本机已有的运行时。
     """
     import os
     import shutil
 
     cands: list[Path] = []
-    for key in ("DSH_RUNTIME", "DOC_FACTORY_RUNTIME", "ELECTRON_HOME"):
+    for key in ("ELECTRON_HOME", "DOC_FACTORY_RUNTIME", "DSH_RUNTIME"):
         val = os.environ.get(key)
         if val:
             cands.append(Path(val))
@@ -62,6 +62,7 @@ DSH = find_electron_home()
 
 EXE = "DocFactoryAgent.exe"
 RUNTIME_FILES = [
+    "LICENSE", "LICENSES.chromium.html",
     "resources.pak", "icudtl.dat", "v8_context_snapshot.bin", "snapshot_blob.bin",
     "d3dcompiler_47.dll", "dxcompiler.dll", "dxil.dll", "ffmpeg.dll",
     "vk_swiftshader.dll", "vulkan-1.dll", "vk_swiftshader_icd.json",
@@ -74,7 +75,7 @@ def assemble() -> None:
     if DSH is None:
         print("没找到可复用的 Electron 运行时。")
         print("做法二选一：")
-        print("  1) 设置环境变量 DSH_RUNTIME 指向任意 Electron 目录（含 electron.exe）")
+        print("  1) 设置环境变量 ELECTRON_HOME 指向 Electron 目录（含 electron.exe）")
         print("  2) 手动把 Electron 目录放到 desktop/runtime，再把 desktop/app 放进 resources/app")
         sys.exit(1)
     src_exe = DSH / "DeepSeek Harness.exe"
@@ -124,8 +125,8 @@ if not exist "%SRC%\desktop\runtime\DocFactoryAgent.exe" (
   pause & exit /b 1
 )
 if exist "%DEST%" (
-  echo 检测到已安装版本，先移除旧版本...
-  rmdir /s /q "%DEST%"
+  echo 安装目录已存在。请先备份其中的 data 文件夹，再手动迁移更新。
+  pause & exit /b 1
 )
 robocopy "%SRC%" "%DEST%" /E /NFL /NDL /NJH /NJS /NP >nul
 if errorlevel 8 (
@@ -162,7 +163,9 @@ README_TXT = """文档工厂 Agent · 安装说明
 3. 卸载：双击「卸载.cmd」，会删程序目录和快捷方式。
 4. 数据（模板、知识库、产出物、模型 key）都在 DocFactoryAgent\\data 下。
 
-要求：Windows 10/11，无需另装 Python（安装包里已带运行时）。
+要求：Windows 10/11。请先安装 Python，并在程序目录运行
+python -m pip install -r requirements.txt 安装文档依赖。
+如果 Python 不在 PATH 中，可通过 DOC_FACTORY_PYTHON 指定其路径。
 """
 
 
@@ -179,20 +182,12 @@ def dist(with_zip: bool = False) -> None:
                     ignore=shutil.ignore_patterns("debug.log", "*.log"))
 
     print("复制程序与数据…", flush=True)
-    for name in ("agent", "scripts", "skills"):
+    for name in ("agent", "scripts", "seed", "skills", "plugins", "docs"):
         src = ROOT / name
         if src.is_dir():
             shutil.copytree(src, stage / name,
                             ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
-    data_src = ROOT / "data"
-    if data_src.is_dir():
-        shutil.copytree(
-            data_src, stage / "data",
-            ignore=shutil.ignore_patterns("sessions", "desktop-profile", "agent", "outputs"),
-        )
-        (stage / "data" / "agent").mkdir(parents=True, exist_ok=True)
-        (stage / "data" / "outputs").mkdir(parents=True, exist_ok=True)
-    for name in ("README.md", "AGENTS.md", "启动桌面版.cmd"):
+    for name in ("README.md", "AGENTS.md", "LICENSE", "requirements.txt", "启动桌面版.cmd"):
         src = ROOT / name
         if src.is_file():
             shutil.copy2(src, stage / name)

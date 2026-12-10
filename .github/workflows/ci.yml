@@ -32,6 +32,18 @@ jobs:
       - name: 后端链路体检
         run: python tests/backend_audit.py
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: 安装浏览器测试工具
+        run: |
+          npm install --no-save --no-package-lock playwright@1.64.1
+          npx playwright install chromium --only-shell
+
+      - name: 验证首页生成、预览和下载
+        run: node tests/web_onboarding.cjs
+
       - name: 上传回归报告
         if: always()
         uses: actions/upload-artifact@v4

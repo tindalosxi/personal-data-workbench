@@ -1,0 +1,26 @@
+# 使用与命令行
+
+## 网页端
+
+- **复用模板**：在首页选模板，填写必填字段并生成。点击「带入上次填写」可以复用历史值，表单会标注来源。
+- **管理产出**：在「生成记录」中预览、收藏或下载文档。已生成的文件保存在 `data/outputs/`。
+- **整理资料**：把资料放进 `data/inbox/`，在对话中输入「入库」。输入「查 关键词」查看片段和来源路径。
+- **配置模型**：在模型设置中填写兼容接口地址、模型和 API Key。配置前请看 [安全策略](../SECURITY.md)。
+
+预览默认显示文字。安装 LibreOffice 后，可以尝试在 Office 文档的预览窗口中打开「看真实版式」。
+
+## 命令行
+
+先按 [快速开始](../README.md#快速开始) 安装依赖。在仓库目录运行：
+
+```powershell
+.\.venv\Scripts\python.exe scripts/bootstrap.py
+.\.venv\Scripts\python.exe scripts/factory.py list
+.\.venv\Scripts\python.exe scripts/factory.py ask 请假条
+.\.venv\Scripts\python.exe scripts/ingest.py data/inbox
+.\.venv\Scripts\python.exe scripts/find.py 年假
+```
+
+为自建模板建立校验基线时，使用 `scripts/factory.py baseline <模板名>`。结构校验的结果应与文件内容的人工核对一起使用。
+
+按写作规范生成文档时，可参考 [Word 示例](写作规范示例.md)、[Excel 示例](写作规范-Excel示例.md)、[PowerPoint 示例](写作规范-PPT示例.md) 和 [格式规范字段](格式规范-schema.md)。

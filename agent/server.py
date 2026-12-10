@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""文档工厂 Agent · 本地 Web 服务（零第三方依赖）。
+"""文档工厂 Agent · 本地 Web 服务。
 
 启动：python agent/server.py [--port 8765] [--no-browser]
 界面：http://127.0.0.1:8765
@@ -1426,7 +1426,7 @@ def main() -> int:
         print(f"初始化跳过：{type(exc).__name__}: {exc}")
 
     httpd = ThreadingHTTPServer(("127.0.0.1", args.port), Handler)
-    url = f"http://127.0.0.1:{args.port}"
+    url = f"http://127.0.0.1:{httpd.server_port}"
     print(f"文档工厂 Agent 已启动：{url}")
     print(f"  项目目录：{ROOT}")
     print(f"  模型：{'已配置（' + core.load_config()['model'] + '）' if core.online() else '未配置 → 本地规则模式'}")

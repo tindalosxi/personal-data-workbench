@@ -13,6 +13,7 @@ __pycache__/
 *.pyo
 .venv/
 venv/
+node_modules/
 
 # 测试临时产物
 tests/_*.png

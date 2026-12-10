@@ -3,8 +3,9 @@
 ## 环境
 
 - Windows 10/11
-- Python 3.9+
-- 可选：Node.js + Electron（只在做桌面壳时需要）
+- Python 3.11（CI 使用的版本）
+- 运行浏览器测试需要 Node.js 22
+- 运行桌面窗口需要 Electron
 - 可选：LibreOffice（只在 docx→PDF 预览时需要）
 
 ## 本地跑起来
@@ -19,13 +20,21 @@ python tests/run_all.py         # 三套回归
 ## 提交前必做
 
 1. `python tests/run_all.py` 全绿（模板 11 + 格式 24 + Office 24）
-2. `python -m compileall -q agent scripts` 无语法错误
-3. 改动界面后：`python desktop/package.py --sync` 再验证一次窗口
+2. `python tests/backend_audit.py` 完成后端流程检查
+3. 改动网页流程后，运行浏览器测试
+
+```powershell
+npm install --no-save --no-package-lock playwright@1.64.1
+npx playwright install chromium --only-shell
+$env:DOC_FACTORY_TEST_PYTHON = (Resolve-Path .\.venv\Scripts\python.exe).Path
+node tests/web_onboarding.cjs
+```
+
+项目结构和扩展入口见 [开发与扩展](docs/development.md)。
 
 ## 代码约定
 
-- **只用标准库**。新增第三方依赖需要在 PR 里说明理由，并更新 `requirements.txt`。
-- Python 3.9 兼容：不要用 `match`、`X | Y` 之外的 3.10+ 语法。
+- 新增 Python 依赖时，请在 PR 里说明原因并更新 `requirements.txt`。
 - 中文注释、中文报错信息；报错要写"怎么修"，不只写"哪里错"。
 - 路径一律用 `Path`，不要写死绝对路径（仓库要能在任意目录跑）。
 - 用户数据只进 `data/`，代码里不出现真实姓名、单位、证件号、key。
