@@ -35,6 +35,9 @@ jobs:
       - name: 验证备份和恢复
         run: python tests/test_backup_restore.py
 
+      - name: 模拟办公文档与模型接入
+        run: python tests/release_scenarios.py
+
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
@@ -90,6 +93,34 @@ jobs:
           python desktop/package.py --dist
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           node tests/desktop_onboarding.cjs
+
+      - name: 验证安装、更新及卸载保留数据
+        run: |
+          $distribution = (Resolve-Path desktop/dist).Path
+          $env:LOCALAPPDATA = Join-Path $env:RUNNER_TEMP 'workbench-install-profile'
+          $installed = Join-Path $env:LOCALAPPDATA 'DocFactoryAgent'
+          $install = Join-Path $distribution '安装.cmd'
+          $uninstall = Join-Path $distribution '卸载.cmd'
+          $env:DOC_FACTORY_DESKTOP_TEST_ROOT = $installed
+          $env:DOC_FACTORY_PYTHON = (Get-Command python).Source
+          & $install --no-launch
+          if ($LASTEXITCODE -ne 0) { throw 'Fresh install failed' }
+          node tests/desktop_onboarding.cjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $sample = Get-ChildItem (Join-Path $installed 'data/outputs') -Filter '*.docx' -Recurse | Select-Object -First 1
+          if (-not $sample) { throw 'No generated document in installed app' }
+          $hash = (Get-FileHash -LiteralPath $sample.FullName).Hash
+          Set-Content -LiteralPath (Join-Path $installed 'README.md') -Value 'old program file'
+          & $install --no-launch
+          if ($LASTEXITCODE -ne 0) { throw 'Upgrade failed' }
+          if ((Get-Content -LiteralPath (Join-Path $installed 'README.md') -Raw) -notmatch 'Personal Data Workbench') {
+            throw 'Upgrade did not replace program files'
+          }
+          if ((Get-FileHash -LiteralPath $sample.FullName).Hash -ne $hash) { throw 'Upgrade changed user data' }
+          & $uninstall --no-pause
+          if ($LASTEXITCODE -ne 0) { throw 'Uninstall failed' }
+          if (Test-Path (Join-Path $installed 'desktop/runtime/DocFactoryAgent.exe')) { throw 'Application was not removed' }
+          if ((Get-FileHash -LiteralPath $sample.FullName).Hash -ne $hash) { throw 'Uninstall changed user data' }
 
       - name: 上传桌面诊断日志
         if: failure()

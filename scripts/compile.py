@@ -25,6 +25,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+from template_render import replace_text_runs
+
 ROOT = Path(__file__).resolve().parent.parent
 TEMPLATES = ROOT / "data" / "templates"
 BASELINES = ROOT / "data" / "baselines"
@@ -127,22 +129,8 @@ def _replace_docx(path: Path, pairs: list[tuple[str, str]]) -> int:
     doc = Document(str(path))
 
     def repl(paragraphs) -> int:
-        n = 0
-        for para in paragraphs:
-            runs = para.runs
-            if not runs:
-                continue
-            joined = "".join(r.text for r in runs)
-            changed = joined
-            for old, slot in pairs:
-                if old in changed:
-                    changed = changed.replace(old, "{{" + slot + "}}")
-                    n += 1
-            if changed != joined:
-                runs[0].text = changed
-                for r in runs[1:]:
-                    r.text = ""
-        return n
+        tokens = {old: "{{" + slot + "}}" for old, slot in pairs}
+        return sum(replace_text_runs(para.runs, tokens) for para in paragraphs)
 
     hits = repl(doc.paragraphs)
     for t in doc.tables:
@@ -163,7 +151,7 @@ def _replace_xlsx(path: Path, pairs: list[tuple[str, str]]) -> int:
     for ws in wb.worksheets:
         for row in ws.iter_rows():
             for cell in row:
-                if not isinstance(cell.value, str):
+                if cell.data_type != "s" or not isinstance(cell.value, str):
                     continue
                 text = cell.value
                 for old, slot in pairs:
@@ -171,6 +159,7 @@ def _replace_xlsx(path: Path, pairs: list[tuple[str, str]]) -> int:
                         text = text.replace(old, "{{" + slot + "}}")
                         hits += 1
                 cell.value = text
+                cell.data_type = "s"
     wb.save(path)
     return hits
 
@@ -179,16 +168,12 @@ def _replace_pptx(path: Path, pairs: list[tuple[str, str]]) -> int:
     from pptx import Presentation
     prs = Presentation(str(path))
     hits = 0
+    tokens = {old: "{{" + slot + "}}" for old, slot in pairs}
     for slide in prs.slides:
         for shape in slide.shapes:
             if not shape.has_text_frame:
                 continue
-            for para in shape.text_frame.paragraphs:
-                for run in para.runs:
-                    for old, slot in pairs:
-                        if old in run.text:
-                            run.text = run.text.replace(old, "{{" + slot + "}}")
-                            hits += 1
+            hits += sum(replace_text_runs(para.runs, tokens) for para in shape.text_frame.paragraphs)
     prs.save(str(path))
     return hits
 

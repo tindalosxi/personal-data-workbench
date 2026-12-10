@@ -125,11 +125,12 @@ if not exist "%SRC%\desktop\runtime\DocFactoryAgent.exe" (
   echo 找不到程序文件：%SRC%
   pause & exit /b 1
 )
-if exist "%DEST%" (
-  echo 安装目录已存在。请先备份其中的 data 文件夹，再手动迁移更新。
+tasklist /fi "imagename eq DocFactoryAgent.exe" 2>nul | find /i "DocFactoryAgent.exe" >nul
+if not errorlevel 1 (
+  echo 请先从托盘退出应用，再安装或更新。
   pause & exit /b 1
 )
-robocopy "%SRC%" "%DEST%" /E /NFL /NDL /NJH /NJS /NP >nul
+robocopy "%SRC%" "%DEST%" /E /XD data backups logs /R:2 /W:1 /NFL /NDL /NJH /NJS /NP >nul
 if errorlevel 8 (
   echo 复制失败，请检查磁盘空间或权限。
   pause & exit /b 1
@@ -139,6 +140,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -Command "$d='%EXE%'; $w=New-Objec
 echo.
 echo 安装完成：%DEST%
 echo 桌面和开始菜单已创建「文档工厂 Agent」快捷方式。
+if /i "%~1"=="--no-launch" exit /b 0
 powershell -NoProfile -WindowStyle Hidden -Command "Start-Process -FilePath '%EXE%'"
 pause
 """
@@ -149,10 +151,19 @@ setlocal
 set "DEST=%LOCALAPPDATA%\DocFactoryAgent"
 set "EXE=%DEST%\desktop\runtime\DocFactoryAgent.exe"
 echo 正在卸载「文档工厂 Agent」...
-taskkill /f /im DocFactoryAgent.exe >nul 2>&1
+tasklist /fi "imagename eq DocFactoryAgent.exe" 2>nul | find /i "DocFactoryAgent.exe" >nul
+if not errorlevel 1 (
+  echo 请先从托盘退出应用，再卸载。
+  pause & exit /b 1
+)
+powershell -NoProfile -Command "$ErrorActionPreference='Stop'; $base=[IO.Path]::GetFullPath($env:DEST); foreach($name in @('agent','desktop','docs','scripts','seed','skills','plugins','README.md','AGENTS.md','LICENSE','requirements.txt','启动桌面版.cmd')) { $item=[IO.Path]::GetFullPath([IO.Path]::Combine($base,$name)); if ([IO.Path]::GetDirectoryName($item) -ne $base) { throw 'Invalid uninstall path' }; if (Test-Path -LiteralPath $item) { Remove-Item -LiteralPath $item -Recurse -Force } }"
+if errorlevel 1 (
+  echo 无法移除部分程序文件，请关闭占用程序后重试。
+  pause & exit /b 1
+)
 powershell -NoProfile -ExecutionPolicy Bypass -Command "Remove-Item ([Environment]::GetFolderPath('Desktop')+'\文档工厂 Agent.lnk') -Force -ErrorAction SilentlyContinue; Remove-Item (Join-Path ([Environment]::GetFolderPath('Programs')) '文档工厂 Agent.lnk') -Force -ErrorAction SilentlyContinue"
-if exist "%DEST%" rmdir /s /q "%DEST%"
-echo 已卸载。
+echo 已删除程序文件，原数据保留在 %DEST%\data。
+if /i "%~1"=="--no-pause" exit /b 0
 pause
 """
 
@@ -161,7 +172,8 @@ README_TXT = """文档工厂 Agent · 安装说明
 1. 整个文件夹可以放在任意位置（U 盘也行），双击「安装.cmd」安装到本机：
    %LOCALAPPDATA%\\DocFactoryAgent，并创建桌面 / 开始菜单快捷方式。
 2. 不想安装：直接双击 DocFactoryAgent\\启动桌面版.cmd 也能用（绿色版）。
-3. 卸载：双击「卸载.cmd」，会删程序目录和快捷方式。
+3. 更新或卸载前先从托盘退出应用。双击「安装.cmd」可覆盖更新程序。
+   双击「卸载.cmd」移除程序和快捷方式，保留数据及备份。
 4. 数据（模板、知识库、产出物、模型 key）都在 DocFactoryAgent\\data 下。
 
 要求：Windows 10/11。请先安装 Python，并在程序目录运行

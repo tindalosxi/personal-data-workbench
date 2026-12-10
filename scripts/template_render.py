@@ -39,28 +39,38 @@ def _meta() -> dict:
 
 # ---------------------------------------------------------------- docx
 
-def _replace_in_paragraphs(paragraphs, mapping) -> int:
-    hits = 0
-    ordered = sorted(mapping.items(), key=lambda kv: -len(kv[0]))
-    for para in paragraphs:
-        runs = para.runs
-        if not runs:
-            continue
-        for key, val in ordered:
-            token = "{{" + key + "}}"
-            if any(token in r.text for r in runs):
-                for r in runs:
-                    if token in r.text:
-                        r.text = r.text.replace(token, val)
-                        hits += 1
+def replace_text_runs(runs, mapping) -> int:
+    """按原文匹配，保留命中范围之外的文字及其样式。"""
+    original = "".join(run.text for run in runs)
+    if not original or not mapping:
+        return 0
+    pattern = re.compile("|".join(re.escape(text) for text in sorted(mapping, key=len, reverse=True)))
+    matches = list(pattern.finditer(original))
+    bounds = []
+    offset = 0
+    for run in runs:
+        end = offset + len(run.text)
+        if offset != end:
+            bounds.append((offset, end, run))
+        offset = end
+
+    for match in reversed(matches):
+        replacement = mapping[match.group()]
+        for start, end, run in bounds:
+            if end <= match.start():
                 continue
-            joined = "".join(r.text for r in runs)
-            if token in joined:
-                runs[0].text = joined.replace(token, val)
-                for r in runs[1:]:
-                    r.text = ""
-                hits += 1
-    return hits
+            if start >= match.end():
+                break
+            left = max(0, match.start() - start)
+            right = min(end - start, match.end() - start)
+            run.text = run.text[:left] + replacement + run.text[right:]
+            replacement = ""
+    return len(matches)
+
+
+def _replace_in_paragraphs(paragraphs, mapping) -> int:
+    tokens = {"{{" + key + "}}": val for key, val in mapping.items()}
+    return sum(replace_text_runs(para.runs, tokens) for para in paragraphs)
 
 
 def _render_docx(template: Path, out: Path, mapping) -> int:
@@ -86,7 +96,7 @@ def _render_xlsx(template: Path, out: Path, mapping) -> int:
     for ws in wb.worksheets:
         for row in ws.iter_rows():
             for cell in row:
-                if not isinstance(cell.value, str) or "{{" not in cell.value:
+                if cell.data_type != "s" or not isinstance(cell.value, str) or "{{" not in cell.value:
                     continue
                 text = cell.value
                 for key, val in ordered:
@@ -95,6 +105,7 @@ def _render_xlsx(template: Path, out: Path, mapping) -> int:
                         text = text.replace(token, val)
                         hits += 1
                 cell.value = text
+                cell.data_type = "s"
     wb.save(out)
     return hits
 
@@ -103,18 +114,11 @@ def _render_pptx(template: Path, out: Path, mapping) -> int:
     from pptx import Presentation
     prs = Presentation(str(template))
     hits = 0
-    ordered = sorted(mapping.items(), key=lambda kv: -len(kv[0]))
     for slide in prs.slides:
         for shape in slide.shapes:
             if not shape.has_text_frame:
                 continue
-            for para in shape.text_frame.paragraphs:
-                for run in para.runs:
-                    for key, val in ordered:
-                        token = "{{" + key + "}}"
-                        if token in run.text:
-                            run.text = run.text.replace(token, val)
-                            hits += 1
+            hits += _replace_in_paragraphs(shape.text_frame.paragraphs, mapping)
     prs.save(str(out))
     return hits
 

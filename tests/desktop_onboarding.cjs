@@ -4,7 +4,8 @@ const path = require("node:path");
 const { _electron: electron } = require("playwright");
 
 async function main() {
-  const root = path.resolve(__dirname, "../desktop/dist/DocFactoryAgent");
+  const root = process.env.DOC_FACTORY_DESKTOP_TEST_ROOT
+    || path.resolve(__dirname, "../desktop/dist/DocFactoryAgent");
   assert.equal(fs.existsSync(path.join(root, "data")), false, "分发目录应从空白数据启动");
   const executablePath = path.join(root, "desktop/runtime/DocFactoryAgent.exe");
   const app = await electron.launch({ executablePath, args: [], cwd: root, timeout: 30000 });
