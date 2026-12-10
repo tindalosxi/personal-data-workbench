@@ -39,7 +39,17 @@ python desktop/package.py
 首次运行会把 `seed/` 里的示例模板与空白档案拷进 `data/`（已有的文件不会被覆盖）。
 配模型：右上角齿轮 → 模型 → 填地址和 key → 保存前会自动校验。
 
-![首页](docs/screenshots/home.png)
+## 功能截图
+
+以下截图来自未配置模型的本地模式，使用内置示例资料和虚构的请假信息。
+
+| 模板列表 | 本地知识检索 |
+| --- | --- |
+| ![查看四种内置模板](docs/screenshots/templates.png) | ![检索示例休假制度](docs/screenshots/knowledge-search.png) |
+
+生成请假条后，可以在历史记录中打开 Word 文档的文字预览。
+
+![请假条文字预览](docs/screenshots/document-preview.png)
 
 ---
 
