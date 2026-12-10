@@ -275,6 +275,7 @@ CHAT_LIMIT = 30               # 60 秒内允许的对话次数（防脚本刷额
 CHAT_WINDOW = 60
 _chat_hits: dict[str, list[float]] = {}
 _chat_lock = threading.Lock()
+_backup_lock = threading.RLock()
 _session_locks: dict[str, threading.Lock] = {}
 _session_locks_guard = threading.Lock()
 
@@ -300,17 +301,17 @@ def _list_backups() -> list[dict]:
     if not BACKUPS.is_dir():
         return []
     out = []
-    for f in sorted(BACKUPS.glob("data-*.zip"), reverse=True):
-        st = f.stat()
+    entries = [(f.stat(), f) for f in BACKUPS.glob("data-*.zip")]
+    for st, f in sorted(entries, key=lambda entry: (entry[0].st_mtime_ns, entry[1].name), reverse=True):
         out.append({
             "name": f.name,
             "size": st.st_size,
-            "time": time.strftime("%Y-%m-%d %H:%M", time.localtime(st.st_mtime)),
+            "time": time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(st.st_mtime)),
         })
     return out[:30]
 
 
-def _run_backup() -> dict:
+def _run_backup(keep: str | None = None) -> dict:
     """调 scripts/backup.py --force 生成一份新备份。"""
     import subprocess
 
@@ -318,47 +319,83 @@ def _run_backup() -> dict:
     if not script.is_file():
         return {"ok": False, "error": "找不到 scripts/backup.py"}
     try:
-        r = subprocess.run([sys.executable, str(script), "--force"], cwd=str(ROOT),
-                           capture_output=True, text=True, timeout=180,
-                           encoding="utf-8", errors="replace")
-        if r.returncode != 0:
-            return {"ok": False, "error": (r.stderr or r.stdout or "备份失败").strip()[:300]}
-        return {"ok": True, "backups": _list_backups(),
-                "note": (r.stdout or "").strip().splitlines()[-1][:200] if r.stdout else ""}
+        command = [sys.executable, str(script), "--force"]
+        if keep:
+            command += ["--keep", keep]
+        with _backup_lock:
+            r = subprocess.run(command, cwd=str(ROOT), capture_output=True, text=True, timeout=180,
+                               encoding="utf-8", errors="replace")
+            if r.returncode != 0:
+                return {"ok": False, "error": (r.stderr or r.stdout or "备份失败").strip()[:300]}
+            return {"ok": True, "backups": _list_backups(),
+                    "note": (r.stdout or "").strip().splitlines()[-1][:200] if r.stdout else ""}
     except Exception as exc:
         return {"ok": False, "error": f"{type(exc).__name__}: {exc}"}
 
 
 def _restore_backup(name: str) -> dict:
-    """恢复前先自动备份当前数据，再把 zip 解回项目根目录。"""
-    if not re.fullmatch(r"data-\d{8}-\d{6}\.zip", name or ""):
+    """完整读取快照，保存恢复前备份，再替换快照中的数据文件。"""
+    from backup import includes_member
+
+    if not re.fullmatch(r"data-\d{8}-\d{6}(?:-[0-9a-f]{16})?\.zip", name or ""):
         return {"ok": False, "error": "备份文件名不合法"}
     src = BACKUPS / name
-    if not src.is_file():
-        return {"ok": False, "error": "备份不存在"}
-    safety = _run_backup()
-    if not safety.get("ok"):
-        return {"ok": False, "error": "恢复前自动备份失败：" + str(safety.get("error"))}
+    data = (ROOT / "data").resolve()
+    with _backup_lock:
+        if not src.is_file():
+            return {"ok": False, "error": "备份不存在"}
+        try:
+            with tempfile.TemporaryDirectory(prefix=".restore-", dir=BACKUPS) as folder:
+                files = {}
+                with zipfile.ZipFile(src) as archive:
+                    for info in archive.infolist():
+                        if info.is_dir():
+                            continue
+                        target = (ROOT / info.filename).resolve()
+                        if (not includes_member(info.filename) or data not in target.parents
+                                or not includes_member("data/" + target.relative_to(data).as_posix())
+                                or target in files):
+                            return {"ok": False, "error": "备份包含重复或不在恢复范围内的文件。"}
+                        draft = Path(folder) / str(len(files))
+                        with archive.open(info) as source, draft.open("wb") as output:
+                            shutil.copyfileobj(source, output)
+                        files[target] = draft
+
+                safety = _run_backup(keep=name)
+                if not safety.get("ok"):
+                    return {"ok": False, "error": "恢复前自动备份失败：" + str(safety.get("error"))}
+                _apply_restored_files(files, Path(folder))
+        except (OSError, RuntimeError, zipfile.BadZipFile, ValueError) as exc:
+            return {"ok": False, "error": f"恢复失败：{type(exc).__name__}: {exc}"}
+        return {"ok": True, "restored": name, "backups": _list_backups()}
+
+
+def _apply_restored_files(files: dict[Path, Path], staging: Path) -> None:
+    originals = {}
+    applied = []
+    for index, target in enumerate(files):
+        if target.exists():
+            original = staging / f"original-{index}"
+            shutil.copy2(target, original)
+            originals[target] = original
     try:
-        with zipfile.ZipFile(src) as zf:
-            for info in zf.infolist():
-                if info.is_dir():
-                    continue
-                target = (ROOT / info.filename).resolve()
-                if ROOT.resolve() not in target.parents:
-                    continue
-                if target.exists():
-                    try:
-                        # 备份里的文件可能带只读属性，恢复前先解开
-                        os.chmod(target, 0o666)
-                    except Exception:
-                        pass
-                target.parent.mkdir(parents=True, exist_ok=True)
-                with zf.open(info) as fp, open(target, "wb") as out:
-                    shutil.copyfileobj(fp, out)
-    except Exception as exc:
-        return {"ok": False, "error": f"解包失败：{type(exc).__name__}: {exc}"}
-    return {"ok": True, "restored": name, "backups": _list_backups()}
+        for target, draft in files.items():
+            target.parent.mkdir(parents=True, exist_ok=True)
+            draft.replace(target)
+            applied.append(target)
+    except OSError:
+        rollback_failed = False
+        for target in reversed(applied):
+            try:
+                if target in originals:
+                    originals[target].replace(target)
+                else:
+                    target.unlink()
+            except OSError:
+                rollback_failed = True
+        if rollback_failed:
+            raise OSError("部分文件未能撤回，请使用恢复前生成的备份。")
+        raise
 
 # 复用知识入库里的解析器，避免为预览再写一套
 sys.path.insert(0, str(ROOT / "scripts"))
