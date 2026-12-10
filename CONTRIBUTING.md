@@ -3,13 +3,14 @@
 ## 环境
 
 - Windows 10/11
-- Python 3.9+（项目零第三方依赖）
+- Python 3.9+
 - 可选：Node.js + Electron（只在做桌面壳时需要）
 - 可选：LibreOffice（只在 docx→PDF 预览时需要）
 
 ## 本地跑起来
 
 ```powershell
+python -m pip install -r requirements.txt
 python scripts/bootstrap.py     # 第一次：把 seed/ 拷到 data/
 python agent/server.py          # 起界面 http://127.0.0.1:8765
 python tests/run_all.py         # 三套回归

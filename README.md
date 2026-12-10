@@ -3,17 +3,16 @@
 [![CI](https://github.com/tindalosxi/personal-doc-factory/actions/workflows/ci.yml/badge.svg)](https://github.com/tindalosxi/personal-doc-factory/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Python 3.9+](https://img.shields.io/badge/Python-3.9%2B-3776AB.svg)](https://www.python.org/)
-[![Zero dependencies](https://img.shields.io/badge/dependencies-0-brightgreen.svg)](requirements.txt)
 
 **告诉我需求就行**：说要什么文档、什么格式，剩下的我来做。
 
-> A local-first document factory: turn one-off documents into reusable templates, keep a searchable personal knowledge base, and let an agent fill them exactly — no cloud, no account. Zero Python dependencies; optional Electron desktop shell.
+> A local-first document factory: turn documents into reusable templates and keep a searchable personal knowledge base. Optional model API and Electron desktop shell.
 
 **TL;DR**：给它一份你写过的文档，它编译成模板；下次要同类文档，填几个字段就还原出格式一模一样的新文件。所有数据都在本机 `data/`。
 
 | 你可能关心 | 答案 |
 |---|---|
-| 要装什么 | Windows 10/11 + Python 3.9+（无第三方依赖）；想要桌面窗口再跑 `python desktop/package.py` |
+| 要装什么 | Windows 10/11、Python 3.9+ 和 [Office 文档依赖](requirements.txt)；桌面版还需要 Electron 运行时 |
 | 数据在哪 | `data/`：模板、知识库、用户档案、产出物；`备份/恢复` 在界面「设置 → 数据」里 |
 | 会不会联网 | 只有你配了模型接口才会，且只发给该接口；模板生成、校验、检索全在本机 |
 | 能不能商用 | MIT，见 [LICENSE](LICENSE) |
@@ -29,7 +28,8 @@
 git clone https://github.com/tindalosxi/personal-doc-factory.git
 cd personal-doc-factory
 
-# 2. 起界面（零依赖，只用 Python 标准库）
+# 2. 安装依赖并起界面
+python -m pip install -r requirements.txt
 python agent/server.py
 #   浏览器会自动打开 http://127.0.0.1:8765
 
@@ -134,7 +134,7 @@ scripts/
   backup.py          备份（内容没变会自动跳过）
 
 agent/
-  server.py          本地服务（127.0.0.1:8765，零依赖）
+  server.py          本地服务（127.0.0.1:8765）
   core.py            对话内核：模型调用 + 工具执行 + 本地规则兜底
   web/               index.html / app.css / app.js（无框架、无构建）
 
