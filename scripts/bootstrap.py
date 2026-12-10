@@ -9,9 +9,12 @@
 from __future__ import annotations
 
 import shutil
+import json
 import subprocess
 import sys
 from pathlib import Path
+
+from verify import SNAPSHOT_FN
 
 ROOT = Path(__file__).resolve().parent.parent
 SEED = ROOT / "seed"
@@ -22,6 +25,31 @@ DIRS = [
     "templates", "favorites", "specs", "inbox", "knowledge",
     "outputs", "profile", "state", "baselines",
 ]
+
+
+def bootstrap_baselines(check: bool) -> list[str]:
+    made = []
+    for meta_path in sorted((SEED / "templates").glob("*/fields.json")):
+        meta = json.loads(meta_path.read_text(encoding="utf-8"))
+        name = meta["template"]
+        target = DATA / "baselines" / f"{name}.json"
+        source = meta_path.parent / meta["source"]
+        installed = DATA / source.relative_to(SEED)
+        if target.exists() or (not installed.is_file() and not check):
+            continue
+        if installed.is_file() and installed.read_bytes() != source.read_bytes():
+            continue
+        made.append(f"生成校验基线 data/baselines/{name}.json")
+        if not check:
+            baseline = SNAPSHOT_FN[source.suffix.lower()](source)
+            baseline["forbidden"] = sorted(set(baseline.get("forbidden", []))
+                                           | set(meta.get("forbidden", [])))
+            try:
+                with target.open("x", encoding="utf-8") as file:
+                    json.dump(baseline, file, ensure_ascii=False, indent=2)
+            except FileExistsError:
+                pass
+    return made
 
 
 def bootstrap(check: bool = False) -> list[str]:
@@ -47,6 +75,8 @@ def bootstrap(check: bool = False) -> list[str]:
             if not check:
                 target.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(src, target)
+
+    made.extend(bootstrap_baselines(check))
 
     # 知识库索引不存在时，用 seed 素材跑一次入库，让「检索」开箱可用
     kb_src = SEED / "knowledge_src"

@@ -37,17 +37,18 @@ python desktop/package.py
 ```
 
 首次运行会把 `seed/` 里的示例模板与空白档案拷进 `data/`（已有的文件不会被覆盖）。
+在首页选模板，点击「填入示例」即可试生成。生成后可以查看结构校验结果、预览文字或下载文件。
 配模型：右上角齿轮 → 模型 → 填地址和 key → 保存前会自动校验。
 
 ## 功能截图
 
 以下截图来自未配置模型的本地模式，使用内置示例资料和虚构的请假信息。
 
-| 模板列表 | 本地知识检索 |
+| 填写模板并生成 | 本地知识检索 |
 | --- | --- |
-| ![查看四种内置模板](docs/screenshots/templates.png) | ![检索示例休假制度](docs/screenshots/knowledge-search.png) |
+| ![填入示例并校验生成的文档](docs/screenshots/templates.png) | ![检索示例休假制度](docs/screenshots/knowledge-search.png) |
 
-生成请假条后，可以在历史记录中打开 Word 文档的文字预览。
+生成请假条后，可以直接查看 Word 文档的文字预览。
 
 ![请假条文字预览](docs/screenshots/document-preview.png)
 
@@ -153,11 +154,6 @@ desktop/
 
 启动桌面版.cmd        双击开桌面窗口（推荐）
 启动界面.cmd          双击开浏览器版（备用）
-重启界面.cmd          强制关掉旧进程再启动
-制作快捷方式.cmd      在桌面和开始菜单创建「文档工厂 Agent」快捷方式
-打包便携版.cmd        打包成 dist\doc-factory-agent-portable.zip（含运行时）
-scripts\git-init.ps1  一键 git init + 首次提交（提交前自检敏感文件）
-scripts\git_init.py   没装 Git 命令行时用纯 Python（dulwich）建仓库并提交
 
 tests/
   cases.md           10 条黄金评测集

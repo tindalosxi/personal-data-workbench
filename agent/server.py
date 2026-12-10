@@ -36,6 +36,23 @@ WEB = Path(__file__).resolve().parent / "web"
 VERSION = "1.0.0"   # 语义版本：界面底部与 /api/version 都会显示
 SESSIONS = ROOT / "data" / "agent" / "sessions"
 SESSIONS.mkdir(parents=True, exist_ok=True)
+_TEMPLATE_GENERATION_LOCK = threading.Lock()
+
+
+def _template_result(output: str) -> dict:
+    prefix = "已生成："
+    lines = output.splitlines()
+    generated = next((line[len(prefix):].strip() for line in lines if line.startswith(prefix)), "")
+    path = Path(generated).resolve() if generated else None
+    if path is None or not path.is_file() or (ROOT / "data" / "outputs").resolve() not in path.parents:
+        detail = next((line for line in lines if line.startswith("生成失败：")), "")
+        return {"error": detail or "未生成文档。请检查必填字段和日期、数字格式后重试。"}
+    verification = ("passed" if "校验：通过（verify.py 退出码 0）" in lines else
+                    "failed" if any(line.startswith("校验：未通过") for line in lines) else "skipped")
+    return {"file": {"name": path.name, "path": path.relative_to(ROOT).as_posix(),
+                     "size": round(path.stat().st_size / 1024, 1)},
+            "verification": verification,
+            "issues": [line for line in lines if line.startswith("[FAIL]")]}
 
 
 def _normalize_base(raw: str) -> str:
@@ -625,6 +642,16 @@ class Handler(BaseHTTPRequestHandler):
         if p == "/api/outputs":
             return self._json({"files": _outputs()})
 
+        if p == "/api/templates":
+            from factory import template_form
+            name = (parse_qs(url.query).get("name") or [""])[0]
+            if not name:
+                return self._json({"templates": _templates()})
+            try:
+                return self._json({"form": template_form(name)})
+            except SystemExit:
+                return self._json({"error": "找不到该模板，请重新选择。"})
+
         if p == "/api/favorites":
             return self._json({"favorites": core.list_favorites()})
 
@@ -758,6 +785,15 @@ class Handler(BaseHTTPRequestHandler):
 
         if p == "/api/chat":
             return self._chat()
+
+        if p == "/api/templates/generate":
+            body = self._body()
+            values = body.get("values")
+            if not isinstance(values, dict) or any(not isinstance(v, str) for v in values.values()):
+                return self._json({"error": "请重新填写模板字段。"})
+            with _TEMPLATE_GENERATION_LOCK:
+                result = core.tool_generate({"template": body.get("template"), "values": values})
+            return self._json(_template_result(result))
 
         if p == "/api/upload":
             return self._upload()

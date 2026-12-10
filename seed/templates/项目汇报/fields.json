@@ -32,7 +32,7 @@
       "type": "string",
       "required": true,
       "profile_field": "部门",
-      "example": "技术部",
+      "example": "产品部",
       "constraints": "封面子标题",
       "order": 3
     },

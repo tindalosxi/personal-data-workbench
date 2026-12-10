@@ -628,28 +628,164 @@ function welcome() {
   if (nav) nav.hidden = true;
   const tpl = `
     <div class="welcome">
-      <h1>告诉我需求就行</h1>
-      <p>说清要什么文档、什么格式，我直接做成 Word / Excel / PPT；也能按收藏夹里的成品复刻，或查本地资料、把文件入库。</p>
+      <h1>从模板生成文档</h1>
+      <p>选一个模板，填入新内容，生成 Word、Excel 或 PowerPoint。</p>
+      <div class="template-start" id="template-start"></div>
       <div class="suggestions">
-        <button class="sug" data-send="做一份 Word 请假条：标题黑体二号加粗居中，正文仿宋_GB2312 三号、行距28磅、首行缩进2字符。内容：王五 市场部 因家中有事请假3天，2026年12月14日至16日">按格式生成 Word</button>
-        <button class="sug" data-send="模板">看有哪些模板</button>
         <button class="sug" data-send="查 年假">查「年假」</button>
-        <button class="sug" data-send="产出">看历史生成记录</button>
+        <button class="sug" id="welcome-outputs">查看生成记录</button>
       </div>
-      <p class="welcome-foot">${state.online ? "模型已连接，直接自然语言说话即可。" : "当前是本地规则模式：没配模型 key，只能用“生成请假条 姓名=…”这类结构化指令。"}</p>
+      <p class="welcome-foot">${state.online ? "也可以在下方用自然语言提需求。" : "模板表单和知识检索可以离线使用。"}</p>
     </div>`;
   $("#messages").innerHTML = tpl;
   bindSuggestions();
+  $("#welcome-outputs").onclick = openOutputs;
+  loadTemplatePicker($("#template-start"));
 }
 
 function bindSuggestions() {
-  document.querySelectorAll(".sug").forEach(b => {
+  document.querySelectorAll(".sug[data-send]").forEach(b => {
     b.onclick = () => {
       $("#input").value = b.dataset.send || b.textContent.trim();
       $("#input").focus();
       send();
     };
   });
+}
+
+function templateElement(tag, text, className) {
+  const node = document.createElement(tag);
+  if (text) node.textContent = text;
+  if (className) node.className = className;
+  return node;
+}
+
+function templateButton(text, className = "btn-ghost") {
+  const button = templateElement("button", text, className);
+  button.type = "button";
+  return button;
+}
+
+async function loadTemplatePicker(root) {
+  root.textContent = "正在读取模板…";
+  try {
+    const { templates } = await api("/api/templates");
+    const picker = templateElement("div", "", "template-picker");
+    picker.setAttribute("role", "group");
+    picker.setAttribute("aria-label", "选择模板");
+    const panel = templateElement("div");
+    for (const name of templates) {
+      const button = templateButton(name);
+      button.setAttribute("aria-pressed", "false");
+      button.onclick = () => {
+        for (const peer of picker.children) peer.setAttribute("aria-pressed", String(peer === button));
+        loadTemplateForm(panel, name);
+      };
+      picker.append(button);
+    }
+    root.replaceChildren(picker, panel);
+    if (!templates.length) panel.textContent = "暂无模板。";
+  } catch {
+    const retry = templateButton("重新读取模板");
+    retry.onclick = () => loadTemplatePicker(root);
+    root.replaceChildren(templateElement("p", "模板读取失败。"), retry);
+  }
+}
+
+async function loadTemplateForm(panel, name) {
+  const loading = templateElement("p", "正在读取字段…");
+  panel.replaceChildren(loading);
+  const ref = panel.closest(".template-start");
+  try {
+    const data = await api("/api/templates?name=" + encodeURIComponent(name));
+    if (!loading.isConnected || !ref.isConnected) return;
+    if (data.error) throw new Error(data.error);
+    renderTemplateForm(panel, data.form);
+  } catch {
+    if (!loading.isConnected) return;
+    const retry = templateButton("重新读取字段");
+    retry.onclick = () => loadTemplateForm(panel, name);
+    panel.replaceChildren(templateElement("p", "模板字段读取失败。"), retry);
+  }
+}
+
+function renderTemplateForm(panel, template) {
+  const form = templateElement("form", "", "template-form");
+  const fields = templateElement("div", "", "template-fields");
+  const fieldsByName = new Map();
+  const result = templateElement("div", "", "template-result");
+  result.setAttribute("role", "status");
+  for (const field of template.fields) {
+    const label = templateElement("label");
+    const caption = templateElement("span", field.label + (field.required ? "（必填）" : ""));
+    const input = templateElement("input");
+    input.name = field.name;
+    input.required = field.required;
+    input.type = field.type === "date" || field.type === "number" ? field.type : "text";
+    if (input.type === "number") input.step = "any";
+    const source = templateElement("small", "", "template-field-source");
+    input.addEventListener("input", () => { source.textContent = ""; });
+    fieldsByName.set(field.name, { input, source });
+    label.append(caption, input, source);
+    fields.append(label);
+  }
+  const actions = templateElement("div", "", "template-actions");
+  const generate = templateButton("生成文档", "btn-primary");
+  generate.type = "submit";
+  actions.append(generate);
+  function fillFrom(key, caption) {
+    const button = templateButton(caption);
+    button.onclick = () => {
+      let filled = 0;
+      for (const field of template.fields) {
+        const { input, source } = fieldsByName.get(field.name);
+        const value = field[key];
+        if (input.value || value == null || value === "") continue;
+        input.value = String(value);
+        if (!input.value) continue;
+        source.textContent = key === "previous" ? "来自上次填写" : "示例值";
+        filled++;
+      }
+      result.textContent = filled ? "已填入 " + filled + " 项，请核对后生成。" : "没有可填入的空白项。";
+    };
+    actions.append(button);
+  }
+  if (template.fields.some(field => field.example != null && field.example !== "")) fillFrom("example", "填入示例");
+  if (template.fields.some(field => field.previous != null && field.previous !== "")) fillFrom("previous", "带入上次填写");
+  form.append(templateElement("h2", template.name), fields, actions, result);
+  form.onsubmit = async event => {
+    event.preventDefault();
+    const values = Object.fromEntries([...new FormData(form)].map(([key, value]) => [key, value.trim()]));
+    const controls = [...form.querySelectorAll("input,button")];
+    controls.forEach(control => { control.disabled = true; });
+    result.textContent = "正在生成并校验…";
+    try {
+      const data = await api("/api/templates/generate", { method: "POST", body: JSON.stringify({ template: template.name, values }) });
+      if (data.error) {
+        result.textContent = data.error;
+        return;
+      }
+      const { file, verification } = data;
+      const status = { passed: "已生成，结构校验通过", failed: "已生成，结构校验失败。请检查后再使用。",
+        skipped: "已生成，未执行结构校验" }[verification];
+      result.replaceChildren(templateElement("strong", status), templateElement("span", file.name));
+      for (const issue of data.issues || []) result.append(templateElement("span", issue));
+      const preview = templateButton("查看文字预览");
+      preview.onclick = () => previewFile(file);
+      result.append(preview);
+      if (verification !== "failed") {
+        const download = templateElement("a", "下载文件");
+        download.href = "/api/file?path=" + encodeURIComponent(file.path);
+        download.download = file.name;
+        result.append(download);
+      }
+    } catch {
+      result.textContent = "无法取得生成结果。请先查看生成记录，再决定是否重试。";
+    } finally {
+      controls.forEach(control => { control.disabled = false; });
+    }
+  };
+  panel.replaceChildren(form);
 }
 
 const PAGE_SIZE = 30;
@@ -2508,7 +2644,7 @@ async function loadState() {
   $("#model-chip").textContent = s.online ? s.model : "未配置模型";
   $("#model-chip").className = "chip" + (s.online ? " on" : "");
   $("#welcome-foot") && ($("#welcome-foot").textContent =
-    s.online ? "模型已连接，直接自然语言说话即可。" : "当前是本地规则模式：没配模型 key，只能用“生成请假条 姓名=…”这类结构化指令。");
+    s.online ? "也可以在下方用自然语言提需求。" : "模板表单和知识检索可以离线使用。");
   $("#composer-hint").textContent = s.online
     ? ""
     : "本地模式：试试「模板」「查 年假」「生成请假条 姓名=王五 …」";

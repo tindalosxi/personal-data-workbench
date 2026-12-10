@@ -48,6 +48,13 @@ out = core.call_tool("generate_document", {
 p = produced_path(out)
 check("模板生成 请假条", bool(out.startswith("[退出码 0]") and p and p.is_file()),
       str(p) if p and out.startswith("[退出码 0]") else out)
+check("内置模板实际执行校验", "校验：通过（verify.py 退出码 0）" in out)
+
+# 上次完整生成后，下一次必须显式提供字段。
+partial, _ = core.route_offline("生成请假条 姓名=新演示")
+check("离线聊天不擅自复用上次填写", "缺必填字段" in partial and produced_path(partial) is None)
+free_text, calls = core.route_offline("生成请假条 新演示需要请假三天")
+check("未解析的自然语言不触发生成", not calls and "填写表单" in free_text)
 
 # 3. 预览读回
 if p:

@@ -254,7 +254,7 @@ def tool_generate(args: dict) -> str:
         return "缺少 template 参数"
     if not isinstance(values, dict):
         return "values 必须是对象"
-    cmd = [str(FACTORY), "new", name]
+    cmd = [str(FACTORY), "new", name, "--explicit-only"]
     for k, v in values.items():
         if v in (None, ""):
             continue
@@ -964,10 +964,12 @@ HELP_TEXT = """我是这个项目的文档工厂 agent，现在处于**本地模
 点右上角齿轮填上模型 key 和地址即可切换到对话模式（支持 OpenAI 兼容接口）。"""
 
 
+FIELD_PAIR = re.compile(r"""([\u4e00-\u9fa5A-Za-z_][\u4e00-\u9fa5A-Za-z0-9_]*)\s*=\s*("[^"]*"|'[^']*'|[^\s，,；;]+)""")
+
+
 def parse_kv(text: str) -> dict[str, str]:
     pairs = {}
-    for m in re.finditer(r"([\u4e00-\u9fa5A-Za-z_][\u4e00-\u9fa5A-Za-z0-9_]*)\s*=\s*"
-                         r"(\"[^\"]*\"|'[^']*'|[^\s，,；;]+)", text):
+    for m in FIELD_PAIR.finditer(text):
         key, val = m.group(1), m.group(2).strip("\"'")
         pairs[key] = val
     return pairs
@@ -979,14 +981,16 @@ def summarize_generate(out: str) -> str:
     path = next((l for l in lines if l.startswith("已生成")), "")
     if "结论：通过" in out:
         verdict = "结构校验通过（verify.py 退出码 0）"
-    elif "不通过" in out:
+    elif "校验：未通过" in out or "不通过" in out:
         verdict = "结构校验**未通过**，这份不能交付：\n\n" + "\n".join(
             l for l in lines if l.startswith("[FAIL]"))[:800]
     elif "缺少必填字段" in out or "还缺这几项" in out:
         verdict = "缺必填字段，需要你补：\n\n" + out
         return verdict
+    elif path and "校验：未执行" in out:
+        verdict = "已生成，未执行结构校验。"
     else:
-        verdict = "未跑校验（见工具卡片）"
+        return "生成未完成。\n\n" + out
     auto = next((l for l in lines if l.startswith("默认/预填值")), "")
     return "\n".join(x for x in [path, verdict, auto] if x) + "\n\n完整体验报告在上面的工具卡片里。"
 
@@ -1086,7 +1090,12 @@ def route_offline(message: str) -> tuple[str, list[dict]]:
 
     tpl = match_template(text)
     if tpl and ("生成" in text or "写" in text or "做" in text):
-        values = parse_kv(text)
+        command = re.fullmatch(r"(?:生成|写|做)\s*" + re.escape(tpl) + r"\s+(.+)", text)
+        fields = command.group(1) if command else ""
+        if not fields or FIELD_PAIR.sub("", fields).strip(" \t，,；;"):
+            return ("本地模式下，请在新对话选择模板并填写表单，"
+                    f"或发送「生成{tpl} 字段=值」。历史值需要在表单中主动带入。"), tools
+        values = parse_kv(fields)
         out = tool_generate({"template": tpl, "values": values})
         tools.append({"name": "generate_document",
                       "args": {"template": tpl, "values": values}, "result": out})

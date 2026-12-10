@@ -116,13 +116,13 @@ def fields_of(meta: dict) -> list[dict]:
 
 # ---------------------------------------------------------------- 预填
 
-def resolve(meta: dict, explicit: dict) -> tuple[dict, dict, list[dict]]:
+def resolve(meta: dict, explicit: dict, *, use_saved: bool = True) -> tuple[dict, dict, list[dict]]:
     """按 命令行 > 上次 > profile > 模板默认 的优先级算出本次取值。
 
     返回 (values, sources, missing)。
     """
-    profile = load_profile()
-    last = load_state().get(meta.get("template") or "", {})
+    profile = load_profile() if use_saved else {}
+    last = load_state().get(meta.get("template") or "", {}) if use_saved else {}
     values: dict[str, str] = {}
     sources: dict[str, str] = {}
     missing: list[dict] = []
@@ -204,11 +204,11 @@ def load_render(tpl_dir: Path):
     return mod
 
 
-def run_verify(template: str, produced: Path, allow_row_change: bool = False) -> int:
+def run_verify(template: str, produced: Path, allow_row_change: bool = False) -> int | None:
     baseline = BASELINES / f"{template}.json"
     if not baseline.is_file():
         print(f"! 没有基线 {baseline.name}，跳过结构校验（先跑 factory.py baseline {template}）")
-        return 0
+        return None
     cmd = [sys.executable, str(VERIFY), "check", str(baseline), str(produced)]
     if allow_row_change:
         cmd.append("--allow-row-change")
@@ -353,13 +353,45 @@ def cmd_ask(template: str) -> int:
     return 3 if missing else 0
 
 
+def template_form(template: str) -> dict:
+    directory = find_template(template)
+    meta = load_meta(directory)
+    name = meta.get("template") or template
+    last = load_state().get(name, {})
+    shipped = ROOT / "seed" / "templates" / directory.name / "fields.json"
+    examples = {}
+    if shipped.is_file():
+        examples = {field["name"]: field.get("example")
+                    for field in fields_of(load_meta(shipped.parent))}
+    forbidden = meta.get("forbidden", [])
+    fields = []
+    for field in fields_of(meta):
+        key = field["name"]
+        if key in COMPUTED or "今天" in str(field.get("default_from") or field.get("default") or ""):
+            continue
+        example = field.get("example")
+        if example is not None and any(word and word in str(example) for word in forbidden):
+            example = examples.get(key)
+            if any(word and word in str(example) for word in forbidden):
+                example = None
+        fields.append({
+            "name": key, "label": field.get("label") or key,
+            "type": field.get("type", "string"), "required": bool(field.get("required")),
+            "example": example, "previous": last.get(key),
+        })
+    return {"name": name, "fields": fields}
+
+
 def cmd_new(template: str, explicit: dict, out: str | None,
-            allow_row_change: bool, no_verify: bool) -> int:
+            allow_row_change: bool, no_verify: bool, explicit_only: bool = False) -> int:
     tpl_dir = find_template(template)
     meta = load_meta(tpl_dir)
     name = meta.get("template") or tpl_dir.name
 
-    values, sources, missing = resolve(meta, explicit)
+    if explicit_only and set(explicit) - {f["name"] for f in fields_of(meta)}:
+        print("包含模板未定义的字段，请查阅模板字段后重试。", file=sys.stderr)
+        return 2
+    values, sources, missing = resolve(meta, explicit, use_saved=not explicit_only)
     if missing:
         print_field_table(meta, values, sources, missing)
         print("\n→ 没生成任何文件。补上上面几项再来一遍。")
@@ -374,9 +406,9 @@ def cmd_new(template: str, explicit: dict, out: str | None,
 
     print(f"\n已生成：{produced}")
 
-    code = 0 if no_verify else run_verify(name, Path(produced), allow_row_change)
+    code = None if no_verify else run_verify(name, Path(produced), allow_row_change)
 
-    if code == 0:
+    if code in (0, None):
         state = load_state()
         keep = {f["name"]: values[f["name"]] for f in fields_of(meta)
                 if f["name"] in values and f["name"] not in COMPUTED}
@@ -391,11 +423,13 @@ def cmd_new(template: str, explicit: dict, out: str | None,
     auto = [k for k in values if k in COMPUTED]
     if auto:
         print(f"自动计算：{'、'.join(auto)}")
-    if code == 0:
+    if code is None:
+        print("校验：未执行")
+    elif code == 0:
         print("校验：通过（verify.py 退出码 0）")
     else:
         print("校验：未通过 —— 这个文件不能交付，按上面的 FAIL 修。")
-    return code
+    return code or 0
 
 
 def cmd_check(template: str, target: str) -> int:
@@ -501,7 +535,8 @@ def main(argv: list[str]) -> int:
                 pass  # --no-verify / --allow-row-change 走 flags
             i += 1
         return cmd_new(template_name, explicit, out,
-                       "--allow-row-change" in flags, "--no-verify" in flags)
+                       "--allow-row-change" in flags, "--no-verify" in flags,
+                       "--explicit-only" in flags)
 
     print(f"未知命令：{cmd}\n", file=sys.stderr)
     print(__doc__)

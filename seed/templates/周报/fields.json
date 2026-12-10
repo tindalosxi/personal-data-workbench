@@ -23,7 +23,7 @@
       "type": "string",
       "required": true,
       "profile_field": "部门",
-      "example": "技术部",
+      "example": "产品部",
       "constraints": "信息栏",
       "order": 2
     },
